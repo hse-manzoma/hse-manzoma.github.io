@@ -2240,7 +2240,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.178";
+const APP_VER="8.9.179";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -2446,15 +2446,16 @@ VIEWS.actions={
   },
   list(){
     const q=normName(ui.actQ||"");let A=deriveActions();
+    A=A.filter(a=>!a.dismissed||ui.actF==="all");
     A=A.filter(a=>ui.actF==="all"||(ui.actF==="closed"?a.status==="closed":ui.actF==="closedm"?a.status==="closed"&&(a.closedAt||"").slice(0,7)===today().slice(0,7):a.status!=="closed"&&(ui.actF!=="late"||a.late)&&(ui.actF!=="mine"||a.ownerId===myEmpId())&&(ui.actF!=="unassigned"||(!a.ownerId&&!a.ownerName))));
     if(q)A=A.filter(a=>normName([a.title,a.detail,a.place,actOwner(a),a.kind].join(" ")).includes(q));
     A.sort((a,b)=>(a.status==="closed")-(b.status==="closed")||(a.due||"9").localeCompare(b.due||"9"));
     const pg=page(A,"act");
-    $("actList").innerHTML=A.length?`<div class="card"><div class="list">${pg.rows.map(a=>`<div class="li" style="align-items:flex-start"><div class="grow"><div class="t"><span class="pill ${ACT_KIND_PILL[a.kind]||"p-closed"}">${esc(a.kind||"يدوي")}</span> ${esc(a.title)}</div>
+    $("actList").innerHTML=A.length?`<div class="card"><div class="list">${pg.rows.map(a=>`<div class="li" style="align-items:flex-start"><div class="grow"><div class="t"><span class="pill ${ACT_KIND_PILL[a.kind]||"p-closed"}">${esc(a.kind||"يدوي")}</span> ${a.dismissed?'<span class="pill p-susp">مستبعد</span> ':""}${esc(a.title)}</div>
       <div class="s">${[a.detail,a.place&&("📍 "+a.place),a.form&&(a.form+" · "+fmtDate(a.date))].filter(Boolean).map(esc).join(" · ")}</div>
       <div class="s" style="margin-top:3px">${actOwner(a)?`👤 ${esc(actOwner(a))}`:'<span style="color:var(--warn)">مفيش مسؤول</span>'} · ${a.status==="closed"?`<span style="color:var(--ok)">✔ اتقفل ${fmtDate(a.closedAt)}${a.closeNote?" — "+esc(a.closeNote):""}</span>`:`الميعاد: <b style="${a.late?"color:var(--bad)":""}">${fmtDate(a.due)}${a.late?" (متأخر)":""}</b>`}</div>
       ${(a.att||[]).length?`<div style="margin-top:6px">${thumbs(a.att,56)}</div>`:""}</div>
-      <div class="row-actions" style="flex-wrap:wrap;justify-content:flex-end">${a.status!=="closed"?`<button class="btn sm primary" onclick="actionClose('${a.id}')">إغلاق</button><button class="btn ghost sm" onclick="actionForm('${a.id}')">مسؤول وميعاد</button>`:`<button class="btn ghost sm" onclick="actionReopen('${a.id}')">إعادة فتح</button>`}${a.recId?`<button class="btn ghost sm" onclick="printRecord('${a.recId}')">النموذج</button>`:""}${a.eqId?`<button class="btn ghost sm" onclick="ui.eqKind=(S.equipment.find(x=>x.id==='${a.eqId}')||{}).kind||'ext';show('equip')}">المعدة</button>`:""}${canDelete?`<button class="btn ghost sm danger" onclick="actionDel('${a.id}')">مسح</button>`:""}</div></div>`).join("")}</div>${pg.btn||""}</div>`:`<div class="card">${emptyState(ui.actF==="closed"?"مفيش حاجة مقفولة لسه":"مفيش بنود مفتوحة 👍","")}</div>`;
+      <div class="row-actions" style="flex-wrap:wrap;justify-content:flex-end">${a.status!=="closed"?`<button class="btn sm primary" onclick="actionClose('${a.id}')">إغلاق</button><button class="btn ghost sm" onclick="actionForm('${a.id}')">مسؤول وميعاد</button>`:`<button class="btn ghost sm" onclick="actionReopen('${a.id}')">إعادة فتح</button>`}${a.recId?`<button class="btn ghost sm" onclick="printRecord('${a.recId}')">النموذج</button>`:""}${a.eqId?`<button class="btn ghost sm" onclick="ui.eqKind=(S.equipment.find(x=>x.id==='${a.eqId}')||{}).kind||'ext';show('equip')}">المعدة</button>`:""}${a.dismissed?`<button class="btn ghost sm" onclick="actionUndismiss('${a.id}')">↩ رجّعه للقايمة</button>`:""}${canDelete&&!a.dismissed?`<button class="btn ghost sm danger" onclick="actionDel('${a.id}')">${a.derived?"✖ شيله":"مسح"}</button>`:""}</div></div>`).join("")}</div>${pg.btn||""}</div>`:`<div class="card">${emptyState(ui.actF==="closed"?"مفيش حاجة مقفولة لسه":"مفيش بنود مفتوحة 👍","")}</div>`;
   }
 };
 function actById(id){return deriveActions().find(a=>a.id===id)}
@@ -4712,8 +4713,24 @@ async function printRecord_orig(id){
     return null},"تنزيل PDF للطباعة");
   try{pages=[...await renderGeneric(r.form,r),...await photoPages(r,spec.title)];const b=$("pvw");if(b){b.innerHTML="";pages.forEach(c=>b.appendChild(c))}}catch(e){console.error(e);const b=$("pvw");if(b)b.innerHTML='<div class="msg">معرفتش أحمّل النموذج.</div>'}
 }
-function actionDel(id){const a=(S.actions||[]).find(x=>x.id===id)||{};
+/* 8.9.179: البنود المتولّدة (مخالفة/ملاحظة/حادث/معدات) مالهاش صف خاص بيها —
+   بتتولّد من السجل الأصلي في كل مرة، فمسحها كان مش بيعمل حاجة وبترجع تاني.
+   دلوقتي: البند اليدوي يتمسح فعلاً، والمتولّد يتستبعد من القائمة (وينفع يترجّع من فلتر «الكل»). */
+function actionDel(id){
+  const d=(typeof actById==="function"&&actById(id))||null;
+  const a=(S.actions||[]).find(x=>x.id===id)||d||{};
+  if(d&&d.derived){
+    confirmSheet("استبعاد البند من قائمة الإجراءات",
+      (a.title?"«"+a.title+"» ":"")+"بند متولّد من سجل أصلي (مخالفة / ملاحظة / حادث / فحص معدة)، فمش بيتمسح من هنا — هيتشال من القايمة بس.\n\nلو عايز تشيله خالص امسح السجل الأصلي من «السجلات والتقارير». تقدر ترجّعه من فلتر «الكل».",
+      ()=>write(()=>db.doc("actions/"+id).set({...(S.actions||[]).find(x=>x.id===id)||{},dismissed:true,dismissedAt:Date.now(),dismissedBy:ME.id||"",updatedAt:Date.now()}),"اتشال من القايمة"),
+      "شيله من القايمة");
+    return;
+  }
   confirmSheet("مسح الإجراء التصحيحي",(a.title?"«"+a.title+"» ":"")+"هيتمسح نهائياً.",()=>write(()=>remove("actions",id),"اتمسح"))}
+function actionUndismiss(id){
+  const cur=(S.actions||[]).find(x=>x.id===id)||{};const {id:_,...rest}=cur;
+  write(()=>db.doc("actions/"+id).set({...rest,dismissed:false,updatedAt:Date.now()}),"رجع للقايمة");
+}
 function eqDel(id){const q=(S.equipment||[]).find(x=>x.id===id)||{};
   confirmSheet("مسح "+(q.code||q.name||"المعدة"),"هتتمسح هي وكل الفحوصات المسجلة جواها نهائياً.",()=>write(()=>remove("equipment",id),"اتمسحت"))}
 function ctrDel(id){const c=(S.contractors||[]).find(x=>x.id===id)||{};
