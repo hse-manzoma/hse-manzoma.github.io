@@ -2240,7 +2240,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.182";
+const APP_VER="8.9.183";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -13287,6 +13287,7 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
            onclick="siteSetupSheet()" title="تفعيل تعدد المواقع">🏗️ تفعيل المواقع</button>`);
       return;
     }
+    loadSiteMem();
     if(L.length<2 && !can("sys.admin"))return;
     host.insertAdjacentHTML("afterend",
       `<button type="button" id="siteChip" class="chipbtn" style="margin-inline-start:8px;font-size:12px;padding:2px 10px"
@@ -13309,6 +13310,37 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
 
   /* المدير العام = أدمن + all_sites — هو الوحيد اللي بيوزّع المواقع على المستخدمين */
   window.isGlobalAdmin=function(){const p=(typeof myProfile==="function"&&myProfile())||null;return !!(p&&p.role==="admin"&&p.all_sites&&!p.disabled)};
+
+  /* عضويات المواقع للواجهة: عشان جدول الحسابات يعرض مستخدمي الموقع الحالي بس */
+  window.SITE_MEM=null;
+  window.loadSiteMem=async function(){
+    try{
+      const r=await window.SB.from("member_sites").select("user_id,site");
+      if(r.error)return;
+      const m=new Map();
+      for(const x of (r.data||[])){ if(!m.has(x.user_id))m.set(x.user_id,new Set()); m.get(x.user_id).add(x.site) }
+      window.SITE_MEM=m;
+      if(typeof refreshSoon==="function")refreshSoon();
+    }catch(e){}
+  };
+  /* جدول الحسابات يتفلتر بالموقع الحالي — حتى للمدير العام، عشان ما يبصّش على حسابات موقع تاني وهو شغال هنا.
+     اللي لسه مش متوزّع على أي موقع بيفضل ظاهر عشان ما يضيعش. */
+  (function(){
+    const _pr=window.profRows;
+    if(typeof _pr!=="function")return;
+    window.profRows=function(){
+      const all=_pr.apply(this,arguments)||[];
+      const M=window.SITE_MEM, cur=curSite();
+      if(!M||!cur)return all;
+      return all.filter(p=>{
+        const uid=p.user_id||p.id;
+        if(uid===ME.id||p.all_sites)return true;
+        const set=M.get(uid);
+        if(!set||!set.size)return true;      /* لسه مش متوزّع */
+        return set.has(cur);
+      });
+    };
+  })();
 
   window.siteUsersSheet=async function(){
     if(!isGlobalAdmin()){toast("للمدير العام بس");return}
@@ -13340,6 +13372,7 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
       const r=on?await window.SB.from("member_sites").insert({user_id:uid,site:sid})
                 :await window.SB.from("member_sites").delete().eq("user_id",uid).eq("site",sid);
       if(r.error)throw r.error; toast(on?"اتضاف للموقع":"اتشال من الموقع");
+      loadSiteMem();
     }catch(e){toast(e?.message||"مانفعش")}
   };
   window.siteSetAll=async function(uid,on){
