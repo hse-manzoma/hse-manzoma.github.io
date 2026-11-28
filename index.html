@@ -2240,7 +2240,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.181";
+const APP_VER="8.9.182";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -13302,8 +13302,52 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
        <div class="list">${rows||'<p class="muted">مفيش مواقع متاحة لحسابك.</p>'}</div>
        <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
          <button class="btn" onclick="sitesDashSheet()">📊 لوحة المواقع</button>
-         ${can("sys.admin")?`<button class="btn primary" onclick="siteNewSheet()">+ موقع جديد</button>`:""}
+         ${isGlobalAdmin()?`<button class="btn" onclick="siteUsersSheet()">👥 مستخدمي المواقع</button>`:""}
+         ${isGlobalAdmin()?`<button class="btn primary" onclick="siteNewSheet()">+ موقع جديد</button>`:""}
        </div>`,null,null);
+  };
+
+  /* المدير العام = أدمن + all_sites — هو الوحيد اللي بيوزّع المواقع على المستخدمين */
+  window.isGlobalAdmin=function(){const p=(typeof myProfile==="function"&&myProfile())||null;return !!(p&&p.role==="admin"&&p.all_sites&&!p.disabled)};
+
+  window.siteUsersSheet=async function(){
+    if(!isGlobalAdmin()){toast("للمدير العام بس");return}
+    openSheet("👥 مستخدمي المواقع",'<div id="suBody"><p class="muted">بيحمّل…</p></div>',null,null);
+    await siteUsersRender();
+  };
+  async function siteUsersRender(){
+    const box=document.getElementById("suBody"); if(!box)return;
+    let L=[],ms=[],err="";
+    try{
+      L=await sites();
+      const r=await window.SB.from("member_sites").select("user_id,site");
+      if(r.error)throw r.error; ms=r.data||[];
+    }catch(e){err=e?.message||String(e)}
+    if(err){box.innerHTML=`<p class="muted">تعذّر التحميل.</p><pre style="white-space:pre-wrap;font-size:12px">${esc(err)}</pre>
+      <p class="muted" style="font-size:12.5px">لو الرسالة بتتكلم عن صلاحيات، شغّل <b>multisite-03-roles.sql</b> في Supabase.</p>`;return}
+    const has=(u,s)=>ms.some(m=>m.user_id===u&&m.site===s);
+    const P=(S.profiles||[]).filter(p=>!p.disabled).sort((a,b)=>String(a.name||a.username||"").localeCompare(String(b.name||b.username||""),"ar"));
+    box.innerHTML=`<p class="muted" style="margin-top:0;font-size:13px">علّم على المواقع اللي كل مستخدم مسموح له يشتغل عليها. اللي معاه <b>كل المواقع</b> بيشوفها كلها ومش محتاج تعليم.</p>
+      <div class="list">${P.map(p=>`<div class="li" style="align-items:flex-start"><div class="grow">
+        <div class="t">${esc(p.name||p.username||p.user_id)} ${p.role?`<span class="pill">${esc((typeof ROLES_ALL==="function"&&ROLES_ALL()[p.role]?.ar)||p.role)}</span>`:""}</div>
+        <div class="s" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:6px">
+          <label style="font-size:12.5px;white-space:nowrap"><input type="checkbox" ${p.all_sites?"checked":""} onchange="siteSetAll('${p.user_id}',this.checked)"> كل المواقع</label>
+          ${L.map(s=>`<label style="font-size:12.5px;white-space:nowrap;${p.all_sites?"opacity:.45":""}"><input type="checkbox" ${has(p.user_id,s.id)?"checked":""} ${p.all_sites?"disabled":""} onchange="siteSetMember('${p.user_id}','${s.id}',this.checked)"> ${esc(s.name)}</label>`).join("")}
+        </div></div></div>`).join("")}</div>`;
+  }
+  window.siteSetMember=async function(uid,sid,on){
+    try{
+      const r=on?await window.SB.from("member_sites").insert({user_id:uid,site:sid})
+                :await window.SB.from("member_sites").delete().eq("user_id",uid).eq("site",sid);
+      if(r.error)throw r.error; toast(on?"اتضاف للموقع":"اتشال من الموقع");
+    }catch(e){toast(e?.message||"مانفعش")}
+  };
+  window.siteSetAll=async function(uid,on){
+    try{
+      const r=await window.SB.from("profiles").update({all_sites:!!on}).eq("user_id",uid);
+      if(r.error)throw r.error; toast(on?"بقى يشوف كل المواقع":"اتقفل على مواقعه المحددة");
+      setTimeout(siteUsersRender,400);
+    }catch(e){toast(e?.message||"مانفعش")}
   };
 
   window.siteSetupSheet=function(){

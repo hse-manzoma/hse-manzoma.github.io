@@ -16,9 +16,10 @@ create table if not exists public.sites(
   created_at  timestamptz not null default now()
 );
 
--- الموقع الحالي: كل الداتا الموجودة دلوقتي بتروح له
-insert into public.sites(id,name,sort) values ('west40','صواري WEST 40',10)
-on conflict (id) do nothing;
+-- الموقع الحالي: كل الداتا الموجودة دلوقتي (الموظفين، التصاريح، السجلات، الإعدادات) بتروح له.
+-- لو عايز تغيّر الاسم اللي بيظهر، غيّره هنا قبل ما تشغّل الملف — الكود 'west40' سيبه زي ما هو.
+insert into public.sites(id,name,sort) values ('west40','Sawary West40',10)
+on conflict (id) do update set name=excluded.name;
 
 ----------------------------------------------------------------------
 -- 2) مواقع كل مستخدم + علم «كل المواقع» للإدارة العامة
