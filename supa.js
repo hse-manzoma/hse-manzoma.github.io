@@ -33,8 +33,12 @@ window.SBA.setSite=function(id){
 /* لو الموقع المحفوظ مش من ضمن مواقع المستخدم، ناخد أول موقع مسموح بيه */
 window.SBA.ensureSite=async function(){
   try{
-    const L=await window.SBA.listSites();
-    if(!L.length){MULTI=false;return L}
+    const L=await window.SBA.listSites();   /* بتضبط MULTI=true لو الجدول موجود */
+    /* الجدول موجود بس الحساب مش مضاف لأي موقع: لازم MULTI تفضل true،
+       لأن تشيلها معناها إن الاستعلامات تروح من غير فلتر وRLS ترجّع صفر —
+       فالمستخدم يفضل يتفرّج على منظومة فاضية من غير ما يفهم ليه. */
+    if(!L.length){window.SBA.noSites=true;return L}
+    window.SBA.noSites=false;
     if(!L.some(x=>x.id===SITE)){SITE=L[0].id;localStorage.setItem(SITE_KEY,SITE)}
     return L;
   }catch(e){MULTI=false;console.info("سكيما المواقع مش متاحة — شغّال بموقع واحد");return []}
