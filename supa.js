@@ -8,6 +8,38 @@ window.SB=sb;window.SB_URL=SB_URL;window.SB_KEY=SB_KEY;
 const emailOf=u=>`${String(u).trim().toLowerCase().replace(/[^a-z0-9._-]/g,"")}@${DOMAIN}`;
 window.SBA={emailOf,DOMAIN,profile:null,user:null};
 
+/* ===== تعدد المواقع =====
+   كل قراءة وكتابة في جدول docs بتتفلتر بعمود site. الفلترة دي للسرعة؛
+   الحماية الحقيقية من RLS على السيرفر (سياسات docs_site_*) — المتصفح مش حاجز أمان. */
+const SITE_KEY="hse-site", SITE_DEF="west40";
+let SITE=localStorage.getItem(SITE_KEY)||SITE_DEF;
+/* MULTI=false معناها إن سكيما المواقع لسه ما اتشغلتش على السيرفر،
+   فالمنظومة بتشتغل بنفس سلوكها القديم بالظبط (موقع واحد، من غير فلترة). */
+let MULTI=false;
+const siteEq=q=>MULTI?q.eq("site",SITE):q;
+window.SBA.multi=()=>MULTI;
+window.SBA.site=()=>SITE;
+window.SBA.listSites=async function(){
+  const {data,error}=await sb.from("sites").select("id,name,active,sort").order("sort").order("name");
+  if(error){MULTI=false;throw error}
+  MULTI=true;
+  const L=(data||[]).filter(x=>x.active!==false);
+  window.SBA.sitesCache=L;return L;
+};
+window.SBA.setSite=function(id){
+  if(!id||id===SITE)return false;
+  localStorage.setItem(SITE_KEY,id);location.reload();return true;
+};
+/* لو الموقع المحفوظ مش من ضمن مواقع المستخدم، ناخد أول موقع مسموح بيه */
+window.SBA.ensureSite=async function(){
+  try{
+    const L=await window.SBA.listSites();
+    if(!L.length){MULTI=false;return L}
+    if(!L.some(x=>x.id===SITE)){SITE=L[0].id;localStorage.setItem(SITE_KEY,SITE)}
+    return L;
+  }catch(e){MULTI=false;console.info("سكيما المواقع مش متاحة — شغّال بموقع واحد");return []}
+};
+
 /* ================= طبقة الشغل بدون نت (مرآة محلية + طابور مزامنة) =================
    الفكرة: كل قراءة بتتخزن نسخة منها على الجهاز، وكل كتابة بتتسجل محلياً الأول
    وبعدين تتبعت للسيرفر. لو مفيش نت بتتحط في طابور وتتبعت لوحدها أول ما النت يرجع. */
@@ -36,11 +68,12 @@ async function ido(name,mode,fn){
     t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error||new Error("aborted"))})}
   catch(e){console.warn("خطأ تخزين محلي",name,e);return null}
 }
-const K=(col,id)=>col+"\u0000"+id;
+const CP=col=>SITE+"\u0001"+col+"\u0000";
+const K=(col,id)=>CP(col)+id;
 const cacheGet=(col,id)=>ido("docs","readonly",s=>s.get(K(col,id))).then(r=>r?r.data:null);
 const cachePut=(col,id,data)=>ido("docs","readwrite",s=>s.put({k:K(col,id),col,id,data,at:Date.now()}));
 const cacheDel=(col,id)=>ido("docs","readwrite",s=>s.delete(K(col,id)));
-const cacheCol=col=>ido("docs","readonly",s=>s.getAll(IDBKeyRange.bound(col+"\u0000",col+"\u0000￿")))
+const cacheCol=col=>ido("docs","readonly",s=>s.getAll(IDBKeyRange.bound(CP(col),CP(col)+"￿")))
   .then(r=>(r||[]).map(x=>({id:x.id,data:x.data,u:x.u||""})));
 /* نسخة القائمة كلها بتتكتب في معاملة واحدة.
    (كانت معاملة لكل صف — مع آلاف الصفوف كانت بتخنق الصفحة وتخليها ما تحمّلش) */
@@ -50,7 +83,7 @@ async function cacheReplaceCol(col,rows){
   try{
     await new Promise((res,rej)=>{
       const t=d.transaction("docs","readwrite"),st=t.objectStore("docs");
-      const cur=st.openCursor(IDBKeyRange.bound(col+"\u0000",col+"\u0000\uffff"));
+      const cur=st.openCursor(IDBKeyRange.bound(CP(col),CP(col)+"\uffff"));
       cur.onsuccess=e=>{
         const c=e.target.result;
         if(c){if(!keep.has(c.value&&c.value.id))c.delete();c.continue();return}
@@ -430,14 +463,14 @@ sb.auth.getSession().then(async({data:{session},error})=>{if(error)throw error;i
 
 /* ---------- document store ---------- */
 const PAGE=1000;
-async function fetchCol(col){let out=[],from=0;for(;;){const {data,error}=await sb.from("docs").select("id,data").eq("col",col).range(from,from+PAGE-1);if(error)throw error;out=out.concat(data);if(data.length<PAGE)break;from+=PAGE}return out}
+async function fetchCol(col){let out=[],from=0;for(;;){const {data,error}=await siteEq(sb.from("docs").select("id,data")).eq("col",col).range(from,from+PAGE-1);if(error)throw error;out=out.concat(data);if(data.length<PAGE)break;from+=PAGE}return out}
 async function fetchProfiles(){const {data,error}=await sb.from("profiles").select("*");if(error)throw error;return data.map(p=>({id:p.user_id,data:p}))}
 /* قراءة مع نسخة احتياطية محلية: لو النت موجود بنجيب ونحدّث النسخة، ولو مقطوع بنقرا النسخة */
 /* بصمة المجموعة: عدد الصفوف + أحدث تعديل. نداء صغير جدًا (مش بيرجّع بيانات) */
 async function colStamp(col){
-  const h=await sb.from("docs").select("id",{count:"exact",head:true}).eq("col",col);
+  const h=await siteEq(sb.from("docs").select("id",{count:"exact",head:true})).eq("col",col);
   if(h.error)throw h.error;
-  const l=await sb.from("docs").select("updated_at").eq("col",col)
+  const l=await siteEq(sb.from("docs").select("updated_at")).eq("col",col)
     .order("updated_at",{ascending:false,nullsFirst:false}).limit(1);
   if(l.error)throw l.error;
   return {n:h.count||0,at:(l.data&&l.data[0]&&l.data[0].updated_at)||""};
@@ -447,7 +480,7 @@ async function colStamp(col){
 async function syncColDelta(col,cached){
   let list=[],from=0;
   for(;;){
-    const {data,error}=await sb.from("docs").select("id,updated_at").eq("col",col).range(from,from+PAGE-1);
+    const {data,error}=await siteEq(sb.from("docs").select("id,updated_at")).eq("col",col).range(from,from+PAGE-1);
     if(error)throw error;
     list=list.concat(data);
     if(data.length<PAGE)break;
@@ -467,7 +500,7 @@ async function syncColDelta(col,cached){
   const removed=cached.length-keep.size;
   for(let i=0;i<need.length;i+=200){
     const part=need.slice(i,i+200);
-    const {data,error}=await sb.from("docs").select("id,data").eq("col",col).in("id",part);
+    const {data,error}=await siteEq(sb.from("docs").select("id,data")).eq("col",col).in("id",part);
     if(error)throw error;
     for(const r of data)keep.set(r.id,{id:r.id,data:r.data,u:uBy.get(r.id)||""});
   }
@@ -538,7 +571,7 @@ let LIVE=(()=>{try{const v=localStorage.getItem("hseLive");if(v==="live"||v==="s
 const stopChan=()=>{if(chan){try{sb.removeChannel(chan)}catch(e){}chan=null}};
 function ensureChannel(){
   if(chan||LIVE==="saver")return;chan=sb.channel("docs-all")
-   .on("postgres_changes",{event:"*",schema:"public",table:"docs"},p=>{const row=p.new&&p.new.col?p.new:p.old;const c=row?.col;const S=subs[c];if(!S)return;
+   .on("postgres_changes",MULTI?{event:"*",schema:"public",table:"docs",filter:"site=eq."+SITE}:{event:"*",schema:"public",table:"docs"},p=>{const row=p.new&&p.new.col?p.new:p.old;const c=row?.col;const S=subs[c];if(!S)return;
      if(p.eventType==="DELETE")S.map.delete(p.old.id);
      else{const cur=S.map.get(p.new.id);if(cur!==undefined&&JSON.stringify(cur)===JSON.stringify(p.new.data))return;S.map.set(p.new.id,p.new.data)}   /* صدى كتابتنا إحنا: ما نعيدش الرسم */
      S.emit()})
@@ -573,13 +606,15 @@ async function getDoc(col,id){
     return await cacheGet(col,id);
   }
 }
-async function pushSet(col,id,data,at){
+async function pushSet(col,id,data,at,site){
   if(col==="private"){const {error}=await sb.from("private_docs").upsert({id,data});if(error)throw norm(error);return}
-  const {error}=await sb.from("docs").upsert({col,id,data,updated_at:new Date(at||Date.now()).toISOString()});if(error)throw norm(error);
+  const row={col,id,data,updated_at:new Date(at||Date.now()).toISOString()};if(MULTI)row.site=site||SITE;
+  const {error}=await sb.from("docs").upsert(row,MULTI?{onConflict:"site,col,id"}:undefined);if(error)throw norm(error);
 }
-async function pushDel(col,id){
+async function pushDel(col,id,site){
   if(col==="private"){const {error}=await sb.from("private_docs").delete().eq("id",id);if(error)throw norm(error);return}
-  const {error}=await sb.from("docs").delete().eq("col",col).eq("id",id);if(error)throw norm(error);
+  let q=sb.from("docs").delete();if(MULTI)q=q.eq("site",site||SITE);
+  const {error}=await q.eq("col",col).eq("id",id);if(error)throw norm(error);
 }
 async function setDoc(col,id,data){
   if(window.SBA.readOnly)throw Object.assign(new Error("الجلسة انتهت — سجّل دخول من جديد عشان تقدر تحفظ"),{code:"read_only"});
@@ -593,7 +628,7 @@ async function setDoc(col,id,data){
       if(prev===null||prev===undefined)await cacheDel(col,id);else await cachePut(col,id,prev);
       local(col,id,prev===undefined?null:prev);throw e;
     }
-    await outAdd({op:"set",col,id,data,at:Date.now()});syncSoon();badge();
+    await outAdd({op:"set",col,id,data,at:Date.now(),site:SITE});syncSoon();badge();
   }
 }
 async function delDoc(col,id){
@@ -605,7 +640,7 @@ async function delDoc(col,id){
     await pushDel(col,id);
   }catch(e){
     if(!isNet(e)){if(prev!==null&&prev!==undefined){await cachePut(col,id,prev);local(col,id,prev)}throw e}
-    await outAdd({op:"del",col,id,at:Date.now()});syncSoon();badge();
+    await outAdd({op:"del",col,id,at:Date.now(),site:SITE});syncSoon();badge();
   }
 }
 function norm(e){const x=new Error(e.message||String(e));x.code=/row-level security|permission/i.test(e.message||"")?"permission_denied":(e.code||"error");return x}
@@ -646,8 +681,8 @@ async function syncNow(){
     const ops=await outAll()||[];
     for(const o of ops){
       try{
-        if(o.op==="set")await pushSet(o.col,o.id,o.data,o.at);
-        else if(o.op==="del")await pushDel(o.col,o.id);
+        if(o.op==="set")await pushSet(o.col,o.id,o.data,o.at,o.site);
+        else if(o.op==="del")await pushDel(o.col,o.id,o.site);
         else if(o.op==="upload"){
           const b=await blobGet(o.id);
           if(b&&b.blob){const {error}=await sb.storage.from("files").upload(o.id,b.blob,{contentType:b.type,upsert:true});if(error)throw Object.assign(new Error(error.message),{code:"upstream_error"})}
@@ -778,6 +813,6 @@ const user={
   profiles:async ids=>Object.fromEntries((ids||[]).map(i=>[i,{id:i,name:""}])),
   search:async()=>[]
 };
-window.claude={use:async name=>{await ready;return {db,user,assets,downloads}[name]||null}};
+window.claude={use:async name=>{await ready;if(name==="db"&&!window.SBA._siteReady){window.SBA._siteReady=1;await window.SBA.ensureSite()}return {db,user,assets,downloads}[name]||null}};
 window.SBA.ready=ready;
 })();
