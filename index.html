@@ -885,7 +885,12 @@ async function boot(){
     db.collection(p).onSnapshot(s=>{LIVE[k]=s.docs.map(d=>({id:d.id,...d.data()}));loaded[k]=true;merge(k);refreshSoon()},()=>setSync("الاتصال اتقطع","off"));
   }
   db.collection("legacy").onSnapshot(s=>{const acc={};for(const d of s.docs){const x=d.data();(acc[x.kind]??=[]).push(...(x.rows||[]))}LEG=acc;legacyLoaded=true;for(const k of Object.keys(COLS))merge(k);refreshSoon()},()=>{});
-  db.collection("__profiles").onSnapshot(s=>{S.profiles=s.docs.map(d=>({...d.data(),id:d.id}));const me=S.profiles.find(p=>p.id===ME.id||p.user_id===ME.id);if(me){window.SBA.profile=me;if(me.disabled){location.reload()}}applyRole();if(tab==="settings")refresh()},()=>{});
+  db.collection("__profiles").onSnapshot(s=>{S.profiles=s.docs.map(d=>({...d.data(),id:d.id}));const me=S.profiles.find(p=>p.id===ME.id||p.user_id===ME.id);if(me){window.SBA.profile=me;
+    /* 8.9.187: كان `location.reload()` من غير أي حاجز — ولو وصل سناب شوت بالحساب موقوف
+       تاني بعد التحميل، الصفحة تفضل تعيد التحميل في لفّة لا تنتهي. دلوقتي مرة واحدة بس في الجلسة. */
+    if(me.disabled){let once=false;try{once=sessionStorage.getItem("hse.disabledReload")==="1"}catch(e){}
+      if(!once){try{sessionStorage.setItem("hse.disabledReload","1")}catch(e){}location.reload()}}
+    else{try{sessionStorage.removeItem("hse.disabledReload")}catch(e){}}}applyRole();if(tab==="settings")refresh()},()=>{});
   db.collection("members").onSnapshot(s=>{S.members=s.docs.map(d=>({id:d.id,...d.data()}));if(tab==="settings")refresh()},()=>{});
   db.doc("settings/main").onSnapshot(s=>{S.settings=s.exists?{...s.data()}:{};loaded.settings=true;applyRole();setTimeout(settingsMigrate,800);{const el=document.getElementById("projectName");el.textContent="HSE · "+(S.settings.project||"المشروع")+" · v"+APP_VER;el.title="نسخة المنظومة "+appVerLine()}refresh()},()=>{});
   show(tab);
@@ -916,7 +921,8 @@ let _presenceRef=null,_presenceInt=null;
 function startPresence(){
   if(!db||!ME.id)return;
   const me=S.profiles?.find(p=>p.id===ME.id||p.user_id===ME.id);
-  const name=me?.name||me?.display_name||ME.email||"مجهول";
+  /* 8.9.186: كان بيكتب «مجهول» لو البروفايل ملوش حقل name — ناخد اسم الموظف المربوط، وبعدين اليوزر */
+  const name=(me&&me.emp_id&&typeof empName==="function"&&empName(me.emp_id))||me?.name||me?.display_name||me?.username||ME.name||ME.email||"مجهول";
   const ref=db.doc(`__presence/${ME.id}`);
   _presenceRef=ref;
   const beat=()=>ref.set({name,at:Date.now(),tab:tab||"dash"},{ merge:true }).catch(()=>{});
@@ -2240,7 +2246,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.185";
+const APP_VER="8.9.187";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -13497,8 +13503,8 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
   };
 
   /* نركّب الشارة بعد ما التطبيق يشتغل */
-  const t=setInterval(()=>{ if(window.SBA&&window.SBA.listSites&&document.getElementById("projectName")){clearInterval(t);mountChip()} },1200);
-  setTimeout(()=>clearInterval(t),40000);
+  const t=setInterval(()=>{ if(window.SBA&&window.SBA.listSites&&document.getElementById("projectName")){clearInterval(t);mountChip()} },2000);
+  setTimeout(()=>clearInterval(t),16000);
 })();
 </script>
 <script>
@@ -13639,7 +13645,7 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
       return true;
     }catch(e){console.warn("faQuick",e);return false}
   }
-  if(!faMountTodo()){const t2=setInterval(()=>{if(faMountTodo())clearInterval(t2)},800);setTimeout(()=>clearInterval(t2),30000)}
+  if(!faMountTodo()){const t2=setInterval(()=>{if(faMountTodo())clearInterval(t2)},2000);setTimeout(()=>clearInterval(t2),12000)}
 
   /* تصدير إكسل — بيتقري من دالة التصدير العامة */
   window.faExportRows=()=>faAll().map(r=>({"التاريخ":r.date||"","الوقت":r.time||"","المصاب":r.victimName||"","الكود":r.code||"","الوظيفة":r.job||"",
