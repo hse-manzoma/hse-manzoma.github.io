@@ -2240,7 +2240,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.176";
+const APP_VER="8.9.177";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -13347,8 +13347,8 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
   const FA_OUT={back:"رجع للعمل",rest:"راحة في الموقع",clinic:"تحويل لعيادة / مستشفى"};
   const faAll=()=>(S.firstaid||[]).slice().sort((a,b)=>String(b.date+(b.time||"")).localeCompare(String(a.date+(a.time||""))));
 
-  try{ if(window.ATT_KINDS)ATT_KINDS.firstaid=[["photo","صور الحالة"]];
-       if(window.ATT_TITLE)ATT_TITLE.firstaid=r=>"مرفقات حالة إسعاف "+((r&&r.victimName)||""); }catch(e){}
+  try{ if(typeof ATT_KINDS!=="undefined")ATT_KINDS.firstaid=[["photo","صور الحالة"]];
+       if(typeof ATT_TITLE!=="undefined")ATT_TITLE.firstaid=r=>"مرفقات حالة إسعاف "+((r&&r.victimName)||""); }catch(e){}
 
   window.faForm=function(id){
     if(!faCan()){toast("مش من صلاحياتك");return}
@@ -13404,7 +13404,7 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
     <span class="pill ${r.outcome==="clinic"?"p-susp":""}">${esc(FA_OUT[r.outcome]||"")}</span>
     <div class="row-actions">
       <button class="btn ghost sm" onclick="faForm('${r.id}')">تعديل</button>
-      ${window.assetsNS?`<button class="btn ghost sm" onclick="attSheet('firstaid','${r.id}')">📎</button>`:""}
+      ${(typeof assetsNS!=="undefined"&&assetsNS)?`<button class="btn ghost sm" onclick="attSheet('firstaid','${r.id}')">📎</button>`:""}
       ${canDelete?`<button class="btn ghost sm danger" onclick="faDel('${r.id}')">مسح</button>`:""}
     </div></div>`;
 
@@ -13434,10 +13434,17 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
   };
 
   /* نركّب الكارت فوق «المطلوب النهاردة» */
-  try{
-    const sub=window.WS_DEF&&WS_DEF.ws_daily&&WS_DEF.ws_daily.subs&&WS_DEF.ws_daily.subs.find(x=>x.k==="todo");
-    if(sub&&typeof sub.html==="function"){const _h=sub.html;sub.html=function(){return faQuickHTML()+_h.apply(this,arguments)}}
-  }catch(e){console.warn("faQuick",e)}
+  /* WS_DEF معرّف بـ const فمش بيبان على window — لازم نشاور عليه بالاسم المجرّد */
+  function faMountTodo(){
+    try{
+      if(typeof WS_DEF==="undefined"||!WS_DEF.ws_daily||!WS_DEF.ws_daily.subs)return false;
+      const sub=WS_DEF.ws_daily.subs.find(x=>x.k==="todo")||WS_DEF.ws_daily.subs[0];
+      if(!sub||typeof sub.html!=="function"||sub.__fa)return false;
+      const _h=sub.html;sub.html=function(){return faQuickHTML()+_h.apply(this,arguments)};sub.__fa=1;
+      return true;
+    }catch(e){console.warn("faQuick",e);return false}
+  }
+  if(!faMountTodo()){const t2=setInterval(()=>{if(faMountTodo())clearInterval(t2)},800);setTimeout(()=>clearInterval(t2),30000)}
 
   /* تصدير إكسل — بيتقري من دالة التصدير العامة */
   window.faExportRows=()=>faAll().map(r=>({"التاريخ":r.date||"","الوقت":r.time||"","المصاب":r.victimName||"","الكود":r.code||"","الوظيفة":r.job||"",
