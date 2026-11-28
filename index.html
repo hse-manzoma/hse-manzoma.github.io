@@ -2240,7 +2240,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.179";
+const APP_VER="8.9.180";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -13331,19 +13331,31 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
     if(!can("sys.admin")){toast("للأدمن بس");return}
     openSheet("+ موقع جديد",`<div class="form">
       ${f("كود الموقع (إنجليزي بدون مسافات)","code",{value:"",req:true})}
-      ${f("اسم الموقع","name",{value:"",req:true})}</div>
-      <p class="muted" style="font-size:13px;margin:10px 0 0">الموقع هيتفتح <b>فاضي تمامًا</b> — مفيش موظفين ولا تصاريح ولا إعدادات. الترقيم بيبدأ من ١ من جديد.
-      بعد الإنشاء ادخل عليه واضبط <b>بيانات المنشأة</b>، وبعدين ضيف المستخدمين من <b>الإعدادات ← الصلاحيات</b>.</p>`,
+      ${f("اسم الموقع","name",{value:"",req:true})}
+      ${f("ابدأ بنسخة من إعدادات الموقع الحالي","copy",{value:"1",opts:[["1","أيوه — نفس بيانات المنشأة والصلاحيات وتظبيطات النماذج"],["0","لأ — إعدادات فاضية خالص"]],full:true})}
+      </div>
+      <p class="muted" style="font-size:13px;margin:10px 0 0">الموقع هيتفتح <b>من غير أي بيانات</b> — مفيش موظفين ولا تصاريح ولا سجلات، والترقيم بيبدأ من ١.
+      <b>نماذج الشركة نفسها مشتركة بين كل المواقع</b> لأنها ملفات مرفوعة مع المنظومة مش داتا.
+      لو اخترت «أيوه» هتتنسخ كمان بيانات المنشأة والأدوار المخصّصة وتظبيطات مواضع التوقيعات — تقدر تغيّرها بعدين من إعدادات الموقع الجديد.</p>`,
     async fd=>{
-      const id=String(fd.code||"").trim().toLowerCase().replace(/[^a-z0-9_-]/g,"");
+      const sid=String(fd.code||"").trim().toLowerCase().replace(/[^a-z0-9_-]/g,"");
       const nm=String(fd.name||"").trim();
-      if(!id)return "اكتب كود بالإنجليزي";
+      if(!sid)return "اكتب كود بالإنجليزي";
       if(!nm)return "اكتب اسم الموقع";
       try{
-        let r=await window.SB.from("sites").insert({id,name:nm});
+        let r=await window.SB.from("sites").insert({id:sid,name:nm});
         if(r.error)throw r.error;
         /* الأدمن اللي أنشأه ينضم للموقع فورًا */
-        if(ME.id){await window.SB.from("member_sites").insert({user_id:ME.id,site:id})}
+        if(ME.id){await window.SB.from("member_sites").insert({user_id:ME.id,site:sid})}
+        if(String(fd.copy||"1")==="1"){
+          const base={...(S.settings||{})};
+          delete base.updatedAt; delete base.siteLoc;
+          base.project=nm;
+          const r2=await window.SB.from("docs").upsert(
+            {site:sid,col:"settings",id:"main",data:base,updated_at:new Date().toISOString()},
+            {onConflict:"site,col,id"});
+          if(r2.error)throw r2.error;
+        }
         SITES=null;toast("الموقع اتعمل");return null;
       }catch(e){return e?.message||"الإنشاء فشل"}
     },"اعمل الموقع");
