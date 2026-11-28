@@ -2240,7 +2240,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.180";
+const APP_VER="8.9.181";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -13278,7 +13278,16 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
   /* شارة الموقع جنب اسم المشروع — تظهر بس لو المستخدم على أكتر من موقع */
   async function mountChip(){
     const host=document.getElementById("projectName"); if(!host||document.getElementById("siteChip"))return;
-    const L=await sites(); if(!L.length)return; if(L.length<2 && !can("sys.admin"))return;
+    const L=await sites();
+    if(!L.length){
+      /* سكيما المواقع لسه ما اتشغلتش — نوضّح للأدمن بدل ما يدوّر على زرار مش موجود */
+      if(!can("sys.admin"))return;
+      host.insertAdjacentHTML("afterend",
+        `<button type="button" id="siteChip" class="chipbtn" style="margin-inline-start:8px;font-size:12px;padding:2px 10px"
+           onclick="siteSetupSheet()" title="تفعيل تعدد المواقع">🏗️ تفعيل المواقع</button>`);
+      return;
+    }
+    if(L.length<2 && !can("sys.admin"))return;
     host.insertAdjacentHTML("afterend",
       `<button type="button" id="siteChip" class="chipbtn" style="margin-inline-start:8px;font-size:12px;padding:2px 10px"
          onclick="siteSwitchSheet()" title="تبديل الموقع">🏗️ ${(siteName(curSite())||"").replace(/</g,"&lt;")} ▾</button>`);
@@ -13297,6 +13306,21 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
        </div>`,null,null);
   };
 
+  window.siteSetupSheet=function(){
+    openSheet("🏗️ تفعيل تعدد المواقع",
+      `<p style="margin-top:0">تعدد المواقع لسه <b>مش مفعّل</b> — جدول <code>sites</code> مش موجود في قاعدة البيانات، عشان كده مفيش زرار تبديل مواقع.</p>
+       <p class="muted" style="font-size:13.5px">المنظومة شغالة عادي على موقع واحد لحد ما تفعّله. التفعيل بيتعمل مرة واحدة بس.</p>
+       <ol style="padding-inline-start:20px;line-height:2;font-size:14px">
+         <li>خد <b>Backup</b> من Supabase ← Database ← Backups.</li>
+         <li>روح <b>SQL Editor</b> وشغّل <code>supabase/multisite-00-inspect.sql</code> واحفظ النتايج.</li>
+         <li>شغّل <code>supabase/multisite-01-schema.sql</code>.</li>
+         <li>شغّل <code>supabase/multisite-02-kpi.sql</code>.</li>
+         <li>اتأكد بـ <code>select * from public.site_kpi();</code> — لازم ترجّع صف واحد بأرقام موقعك الحالي.</li>
+         <li>ارجع هنا واعمل <b>Ctrl+Shift+R</b> — الشارة هتتحوّل لمبدّل مواقع ويظهر «+ موقع جديد».</li>
+       </ol>
+       <p class="muted" style="font-size:13px">الملفات الثلاثة موجودة في مجلد المشروع جوه فولدر <code>supabase</code>.</p>`,
+      null,null);
+  };
   window.siteGo=function(id){ if(!SBA().setSite?.(id)){const r=document.getElementById("overlayRoot");if(r)r.innerHTML=""} };
 
   /* ---- لوحة المواقع: مؤشرات كل موقع من دالة site_kpi() على السيرفر ---- */
