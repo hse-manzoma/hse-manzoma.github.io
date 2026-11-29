@@ -866,7 +866,7 @@ async function settingsMigrate(){if(window._setMig||!db||!loaded.settings||!can(
 async function upsert(col,id,data){if(col==="settings"){await db.doc("settings/main").set({...(S.settings||{}),...data});return}
   const cur=current(col,id)||{};const {id:_,...rest}=cur;await db.doc(col+"/"+id).set({...rest,...data})}
 async function remove(col,id){const k=Object.keys(COLS).find(x=>COLS[x]===col);if((LEG[k]||[]).some(r=>r.id===id))await db.doc(col+"/"+id).set({_deleted:true});else await db.doc(col+"/"+id).delete()}
-const COLS={actions:"actions",tasks:"tasks",equipment:"equipment",contractors:"contractors",records:"records",employees:"employees",items:"ppe_items",moves:"ppe_moves",permits:"permits",kpi:"kpi_entries",att:"attendance",leaves:"leaves",inspections:"inspections",fireext:"fireext",firstaid:"firstaid"};
+const COLS={actions:"actions",tasks:"tasks",equipment:"equipment",contractors:"contractors",records:"records",employees:"employees",items:"ppe_items",moves:"ppe_moves",permits:"permits",kpi:"kpi_entries",att:"attendance",leaves:"leaves",inspections:"inspections",fireext:"fireext",firstaid:"firstaid",teamalerts:"teamalerts"};
 async function boot(){
   setSync("بيتصل…","");
   if(!window.claude?.use){booted=true;setSync("مش متصل","off");show(tab);return}
@@ -2246,7 +2246,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.187";
+const APP_VER="8.9.188";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -7470,7 +7470,7 @@ function followTeamEditor(){if(!can("sys.admin")){toast("للأدمن بس");ret
     $("ftNone").onclick=()=>document.querySelectorAll('#ftList input').forEach(i=>i.checked=false);
     $("ftDef").onclick=()=>{document.querySelectorAll('#ftList input').forEach(i=>{const p=(S.profiles||[]).find(x=>x.id===i.name.slice(3));i.checked=!!p&&TEAM_ROLES.includes(p.role)})}},50)}
 function lastActivity(uid){let t=0;for(const r of S.records)if(r.createdBy===uid)t=Math.max(t,num(r.createdAt)||Date.parse(r.date||0)||0);for(const p of S.permits)for(const f of p.flow||[])if(f.by===uid)t=Math.max(t,num(f.at));return t}
-VIEWS.follow={shell:()=>`<div class="head"><h2 class="grow">متابعة الفريق</h2><div id="flPer" style="display:flex;gap:6px;align-items:center">${flPerHTML()}</div><button class="btn" onclick="nudgeAll()">🔔 نبّه كل واحد بالناقص عنده</button>${can("sys.admin")?`<button class="btn" onclick="followTeamEditor()">👥 اختيار الفريق${followTeamIds()?` (${followTeamIds().length})`:""}</button>`:""}</div><div id="flBody"></div>`,
+VIEWS.follow={shell:()=>`<div class="head"><h2 class="grow">متابعة الفريق</h2><div id="flPer" style="display:flex;gap:6px;align-items:center">${flPerHTML()}</div><button class="btn" onclick="nudgeAll()">🔔 نبّه كل واحد بالناقص عنده</button>${can("sys.admin")?`<button class="btn" onclick="taSheet()">⏰ تنبيهات بمواعيد</button>`:""}${can("sys.admin")?`<button class="btn" onclick="followTeamEditor()">👥 اختيار الفريق${followTeamIds()?` (${followTeamIds().length})`:""}</button>`:""}</div><div id="flBody"></div>`,
   fill(){const ws=flStart(),t0=today();const CR=S.changereq.filter(c=>c.status==="new"),LR=S.leavereq.filter(c=>!c.requestKind&&c.status==="new"),DR=hrPendingDuty();
     const team=followTeam();
     const card=p=>{const D=roleDuties(p.id,flPeriod());const miss=D.filter(x=>!x.ok);const W=userRecs(p.id,ws,t0);const la=lastActivity(p.id);const PW=flPeriod()==="month"?"الشهر":"الأسبوع";
@@ -13651,6 +13651,144 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
   window.faExportRows=()=>faAll().map(r=>({"التاريخ":r.date||"","الوقت":r.time||"","المصاب":r.victimName||"","الكود":r.code||"","الوظيفة":r.job||"",
     "نوع الإصابة":FA_TYPE[r.type]||r.type||"","الجزء المصاب":FA_BODY[r.body]||"","المكان":r.place||"","سبب الحالة":r.cause||"","الإسعاف":r.care||"",
     "المُسعِف":r.medic||"","الحالة بعدها":FA_OUT[r.outcome]||"","جهة التحويل":r.refTo||"","ملاحظات":r.note||""}));
+})();
+</script>
+<script>
+/* ============ 8.9.188 · تنبيهات الفريق بمواعيد ============
+   رسايل بتتبعت لوحدها في وقت محدد (بريك، نهاية اليوم، بداية الوردية…).
+   بتشتغل من أي جهاز فاتح المنظومة — مش من السيرفر — فلو مفيش حد فاتح، التنبيه بيتأجل. */
+(function(){
+  const TA_DAYS={daily:"كل يوم",work:"أيام العمل (السبت → الخميس)",sunthu:"الأحد → الخميس",fri:"الجمعة بس"};
+  const TA_DAYSET={daily:[0,1,2,3,4,5,6],work:[6,0,1,2,3,4],sunthu:[0,1,2,3,4],fri:[5]};
+  const TA_TO={all:"كل الفريق",team:"فريق المتابعة",role:"دور محدد"};
+  const TA_PRESETS=[
+    {t:"☕ وقت البريك",b:"خد ١٥ دقيقة راحة، ورجّع نفسك.",time:"11:00",days:"work",to:"all"},
+    {t:"⏳ يومك قرب يخلص",b:"راجع اللي ناقصك قبل ما تمشي: تصاريح مفتوحة، تقارير، توقيعات.",time:"15:30",days:"work",to:"all"},
+    {t:"🌅 بداية الوردية",b:"ابدأ بجولة الموقع وتفقد مناطق شغلك.",time:"07:30",days:"work",to:"all"},
+    {t:"🥤 اشرب مية",b:"الجو حر — اشرب مية وخد ضل خمس دقايق.",time:"13:00",days:"work",to:"all"},
+    {t:"📋 التقرير اليومي",b:"سجّل تقريرك قبل الانصراف.",time:"15:00",days:"work",to:"role"}
+  ];
+  const taAll=()=>(S.teamalerts||[]).slice().sort((a,b)=>String(a.time||"").localeCompare(String(b.time||"")));
+  const taDayOk=a=>(TA_DAYSET[a.days||"daily"]||TA_DAYSET.daily).includes(new Date().getDay());
+
+  function taTargets(a){
+    const P=(S.profiles||[]).filter(p=>!p.disabled&&p.id!==ME.id);
+    if(a.to==="team"){const T=typeof followTeam==="function"?followTeam():[];return T.filter(p=>p.id!==ME.id).map(p=>p.id)}
+    if(a.to==="role")return P.filter(p=>p.role===a.role).map(p=>p.id);
+    return P.map(p=>p.id);
+  }
+
+  window.taSend=async function(id,manual){
+    const a=(S.teamalerts||[]).find(x=>x.id===id); if(!a)return false;
+    const to=taTargets(a);
+    if(!to.length){if(manual)toast("مفيش حد في الفئة دي");return false}
+    try{
+      await notifyUsers(to,a.title||"تنبيه",a.body||"","?go=me");
+      await upsert("teamalerts",id,{lastSent:today(),lastAt:Date.now(),lastCount:to.length});
+      if(manual)toast(`اتبعت لـ ${to.length} شخص`);
+      return true;
+    }catch(e){if(manual)toast("الإرسال فشل");return false}
+  };
+
+  /* الفحص كل دقيقة — بيبعت مرة واحدة في اليوم، وفي خلال ١٥ دقيقة من الموعد بس */
+  let taBusy=false;
+  async function taTick(){
+    if(taBusy||!ME.id||!window.db)return;
+    const d=new Date(), hhmm=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+    const nowMin=d.getHours()*60+d.getMinutes();
+    for(const a of taAll()){
+      if(!a.enabled||!a.time)continue;
+      if(a.lastSent===today())continue;
+      if(!taDayOk(a))continue;
+      const [h,m]=String(a.time).split(":").map(Number);
+      const due=(h||0)*60+(m||0);
+      if(nowMin<due||nowMin>due+15)continue;
+      taBusy=true;
+      try{await taSend(a.id,false)}catch(e){}
+      taBusy=false;
+      break;                       /* واحد في كل دورة عشان ما نزحمش */
+    }
+  }
+  setInterval(taTick,60000);
+  setTimeout(taTick,20000);
+
+  const taLine=a=>`<div class="li"><div class="grow">
+      <div class="t">${a.enabled?"":"⏸ "}${esc(a.title||"")}</div>
+      <div class="s">🕐 ${esc(a.time||"--:--")} · ${esc(TA_DAYS[a.days]||"")} · ${esc(a.to==="role"?("دور: "+((typeof ROLES_ALL==="function"&&ROLES_ALL()[a.role]?.ar)||a.role||"")):(TA_TO[a.to]||""))}</div>
+      ${a.body?`<div class="s">${esc(a.body.slice(0,80))}</div>`:""}
+      ${a.lastSent?`<div class="s">آخر إرسال: ${fmtDate(a.lastSent)}${a.lastCount?` · ${num(a.lastCount)} شخص`:""}</div>`:""}
+    </div>
+    <span class="pill ${a.enabled?"p-appr":"p-closed"}">${a.enabled?"شغال":"موقوف"}</span>
+    <div class="row-actions">
+      <button class="btn ghost sm" onclick="taForm('${a.id}')">تعديل</button>
+      <button class="btn ghost sm" onclick="taToggle('${a.id}')">${a.enabled?"وقف":"شغّل"}</button>
+      <button class="btn ghost sm" onclick="taSend('${a.id}',1)">ابعت دلوقتي</button>
+      <button class="btn ghost sm danger" onclick="taDel('${a.id}')">مسح</button>
+    </div></div>`;
+
+  window.taSheet=function(){
+    if(!can("sys.admin")){toast("للأدمن بس");return}
+    const L=taAll();
+    openSheet(`⏰ تنبيهات الفريق (${L.length})`,
+      `<p class="muted" style="margin-top:0;font-size:13px">رسايل بتتبعت لوحدها في ميعادها لكل الفريق أو لدور معيّن. تقدر تعدّل النص والوقت والأيام، أو توقفها مؤقتًا.</p>
+       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+         <button type="button" class="btn primary" onclick="taForm()">+ تنبيه جديد</button>
+         <button type="button" class="btn" onclick="taPresetSheet()">⚡ جاهزة</button>
+       </div>
+       <div class="list">${L.length?L.map(taLine).join(""):'<p class="muted">مفيش تنبيهات. ابدأ من «جاهزة».</p>'}</div>
+       <p class="muted" style="font-size:12.5px;margin-top:14px">⚠️ التنبيه بيتبعت من أي جهاز فاتح المنظومة وقت الميعاد. لو مفيش حد فاتح، بيتبعت أول ما حد يفتح خلال ربع ساعة من الموعد — وبعد كده بيتأجل لليوم اللي بعده.</p>`,
+      null,null);
+  };
+
+  window.taPresetSheet=function(){
+    openSheet("⚡ تنبيهات جاهزة",
+      `<p class="muted" style="margin-top:0;font-size:13px">اختار واحد وهيتضاف شغال على طول — تقدر تعدّله بعدين.</p>
+       <div class="list">${TA_PRESETS.map((p,i)=>`<div class="li"><div class="grow"><div class="t">${esc(p.t)}</div><div class="s">🕐 ${p.time} · ${esc(TA_DAYS[p.days])}</div><div class="s">${esc(p.b)}</div></div>
+         <button class="btn sm primary" onclick="taAddPreset(${i})">ضيفه</button></div>`).join("")}</div>`,
+      null,null);
+  };
+
+  window.taAddPreset=async function(i){
+    const p=TA_PRESETS[i]; if(!p)return;
+    const ok=await write(()=>db.collection("teamalerts").add({title:p.t,body:p.b,time:p.time,days:p.days,to:p.to==="role"?"all":p.to,role:"",enabled:true,createdAt:Date.now()}),"اتضاف");
+    if(ok){const r=document.getElementById("overlayRoot");if(r)r.innerHTML="";setTimeout(taSheet,250)}
+  };
+
+  window.taToggle=async function(id){
+    const a=(S.teamalerts||[]).find(x=>x.id===id); if(!a)return;
+    await write(()=>upsert("teamalerts",id,{enabled:!a.enabled}),a.enabled?"اتوقف":"اشتغل");
+  };
+
+  window.taDel=function(id){
+    const a=(S.teamalerts||[]).find(x=>x.id===id); if(!a)return;
+    confirmSheet("مسح التنبيه",`«${a.title||""}» هيتمسح نهائيًا.`,()=>write(()=>remove("teamalerts",id),"اتمسح"),"امسح");
+  };
+
+  window.taForm=function(id){
+    if(!can("sys.admin")){toast("للأدمن بس");return}
+    const a=(id?(S.teamalerts||[]).find(x=>x.id===id):null)||{time:"11:00",days:"work",to:"all",enabled:true};
+    const roles=typeof ROLES_ALL==="function"?Object.entries(ROLES_ALL()).map(([k,v])=>[k,v.ar||k]):[];
+    openSheet((id?"تعديل":"+ ")+"تنبيه",`<div class="form">
+      ${f("نص التنبيه","title",{value:a.title||"",req:true,full:true,attrs:'placeholder="☕ وقت البريك"'})}
+      ${f("التفاصيل","body",{type:"textarea",value:a.body||"",full:true,attrs:'placeholder="خد ١٥ دقيقة راحة، ورجّع نفسك."'})}
+      ${f("الميعاد","time",{type:"time",value:a.time||"11:00",req:true})}
+      ${f("الأيام","days",{value:a.days||"work",opts:Object.entries(TA_DAYS)})}
+      ${f("يروح لمين","to",{value:a.to||"all",opts:Object.entries(TA_TO)})}
+      ${roles.length?f("الدور (لو اخترت «دور محدد»)","role",{value:a.role||"",opts:[["",""],...roles]}):""}
+      ${f("الحالة","enabled",{value:a.enabled?"1":"0",opts:[["1","شغال"],["0","موقوف"]]})}
+      </div>
+      <p class="muted" style="font-size:13px;margin:10px 0 0">بيتبعت <b>مرة واحدة في اليوم</b> في ميعاده. لو حد فتح المنظومة بعد الميعاد بأكتر من ربع ساعة، التنبيه بيتأجل لليوم اللي بعده بدل ما يوصل متأخر.</p>`,
+    async fd=>{
+      const t=String(fd.title||"").trim(); if(!t)return "اكتب نص التنبيه";
+      if(!fd.time)return "اكتب الميعاد";
+      if(fd.to==="role"&&!fd.role)return "اختار الدور";
+      const data={title:t,body:String(fd.body||"").trim(),time:fd.time,days:fd.days||"work",
+        to:fd.to||"all",role:fd.to==="role"?(fd.role||""):"",enabled:String(fd.enabled)==="1"};
+      const ok=await write(()=>id?upsert("teamalerts",id,data)
+        :db.collection("teamalerts").add({...data,createdAt:Date.now()}),"اتحفظ");
+      return ok?null:"الحفظ فشل";
+    },id?"حفظ":"ضيف التنبيه");
+  };
 })();
 </script>
 </body></html>
