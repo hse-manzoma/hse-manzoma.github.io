@@ -2262,7 +2262,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.191";
+const APP_VER="8.9.192";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -13694,7 +13694,7 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
       if(typeof WS_DEF==="undefined"||!WS_DEF.ws_daily||!WS_DEF.ws_daily.subs)return false;
       const sub=WS_DEF.ws_daily.subs.find(x=>x.k==="todo")||WS_DEF.ws_daily.subs[0];
       if(!sub||typeof sub.html!=="function"||sub.__fa)return false;
-      const _h=sub.html;sub.html=function(){return faQuickHTML()+_h.apply(this,arguments)};sub.__fa=1;
+      const _h=sub.html;sub.html=async function(){return faQuickHTML()+await _h.apply(this,arguments)};sub.__fa=1;
       return true;
     }catch(e){console.warn("faQuick",e);return false}
   }
