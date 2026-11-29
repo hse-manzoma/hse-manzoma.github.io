@@ -2262,7 +2262,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.194";
+const APP_VER="8.9.196";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -6929,7 +6929,7 @@ async function lvDecide(id,yes){const r=S.leavereq.find(x=>x.id===id);if(!r)retu
   const ok=await write(async()=>{const ref=await db.collection("leaves").add({...(r.signs?{signs:r.signs}:{}),kind:"leave",empId:r.empId,leaveType:r.leaveType,date:r.from,to:r.to,days:r.days,alt:r.alt||"",reqDate:new Date(r.at).toISOString().slice(0,10),balanceAfter:fld&&e?num(e[fld])-r.days:null,note:r.note||"",createdAt:Date.now()});newId=ref.id;if(fld&&e)await upsert("employees",r.empId,{[fld]:num(e[fld])-r.days});await upsert("leavereq",id,{status:"done",leaveId:newId,decAt:Date.now(),decBy:myEmpName()})},"اتسجلت الإجازة ✔");
   if(ok){notifyUsers([r.by],"✅ إجازتك اتوافق عليها",`${LEAVE_T[r.leaveType]} ${r.days} يوم من ${fmtDate(r.from)}`,"?go=me&rid="+encodeURIComponent(id));if(newId)setTimeout(()=>printLeave(newId),400)}}
 /* my file */
-VIEWS.me={shell:()=>`<div class="head" style="flex-wrap:wrap"><h2 class="grow">ملفي</h2><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn primary keep" onclick="leaveReqForm()">+ طلب إجازة</button><button class="btn keep" onclick="dutyReqForm('perm')">+ طلب إذن ساعتين</button><button class="btn keep" onclick="dutyReqForm('mission')">+ طلب مأمورية خارجية</button><button class="btn keep" onclick="dutyReqForm('one')">+ طلب تكليف إضافي</button></div></div><div id="meBody"></div>`,
+VIEWS.me={shell:()=>`<div class="head" style="flex-wrap:wrap"><h2 class="grow">حسابي</h2><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn primary keep" onclick="leaveReqForm()">+ طلب إجازة</button><button class="btn keep" onclick="dutyReqForm('perm')">+ طلب إذن ساعتين</button><button class="btn keep" onclick="dutyReqForm('mission')">+ طلب مأمورية خارجية</button><button class="btn keep" onclick="dutyReqForm('one')">+ طلب تكليف إضافي</button></div></div><div id="meBody"></div>`,
   async fill(){const p=myProfile();const e=emp(myEmpId());const uid=ME.id;const sg=await mySig();
     const P=S.permits.filter(x=>x.createdBy===uid||x.supUid===uid||x.engUid===uid||x.hseUid===uid||x.supUidDone===uid||x.hseUidDone===uid||(e&&x.safetyId===e.id)).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
     const R=userRecs(uid,"2000-01-01","2999-12-31").sort((a,b)=>(b.date||"").localeCompare(a.date||""));
@@ -6940,7 +6940,7 @@ VIEWS.me={shell:()=>`<div class="head" style="flex-wrap:wrap"><h2 class="grow">�
     const K=e&&e.group==="hse"?months.map(m=>({m,r:kpiSummary(m).find(x=>x.id===e.id)})):[];
     const duties=roleDuties(uid);const F2=await loadForms2().catch(()=>({}));
     const sec=(t,inner,btn="")=>`<div class="card" style="margin-top:12px"><h3><span class="grow">${t}</span>${btn}</h3>${inner}</div>`;
-    $("meBody").innerHTML=`<div class="card"><div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start"><div class="grow" style="min-width:220px"><h2 style="margin:0">${esc(e?.name||p?.username||"")}</h2><div class="muted">${esc([ROLES_ALL()[p?.role]?.ar||(p?.role==="admin"?"مدير المنظومة":""),e?.job,e?.code&&("كود "+e.code)].filter(Boolean).join(" · "))}</div>
+    $("meBody").innerHTML=`<div class="card" id="meIdentity"><div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start"><div class="grow" style="min-width:220px"><h2 style="margin:0">${esc(e?.name||p?.username||"")}</h2><div class="muted">${esc([ROLES_ALL()[p?.role]?.ar||(p?.role==="admin"?"مدير المنظومة":""),e?.job,e?.code&&("كود "+e.code)].filter(Boolean).join(" · "))}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn sm" onclick="sigEditor()">✍ ${sg?"تغيير توقيعي":"إضافة توقيعي"}</button>${e?`<button class="btn sm" onclick="chgReq('employee','edit','${e.id}')">✏️ اطلب تعديل بياناتي</button>`:""}<button class="btn sm" onclick="meMenu()">👤 حسابي والتنبيهات</button></div></div>
       ${e?`<div class="grid g4" style="flex:1;min-width:260px"><div class="tile"><span class="lbl">رصيد العارضة</span><b class="val">${num(e.casual)}</b></div><div class="tile"><span class="lbl">رصيد الاعتيادي</span><b class="val">${num(e.annual)}</b></div><div class="tile"><span class="lbl">تصاريح شارك فيها</span><b class="val">${P.length}</b></div><div class="tile"><span class="lbl">نماذج حررها</span><b class="val">${R.length}</b></div></div>`:`<div class="banner">حسابك مش مربوط بموظف. الأدمن يربطه من الإعدادات.</div>`}</div></div>
     ${duties.length?sec("المطلوب مني",`<div>${duties.map(x=>`<div class="reqrow"><span class="st ${x.ok?"done":"soon"}">${x.ok?"✔":"!"}</span><div class="grow t" style="font-size:14px">${esc(x.t)}</div><button class="btn ghost sm" onclick="${x.go}">فتح ←</button></div>`).join("")}</div>`):""}
@@ -7691,12 +7691,14 @@ Object.assign(INSP_SPECS["الونش العلوي (Overhead Crane)"],{sig:{sig1:
 
 
 /* ===== فترة السجل: يومي / شهري / سنوي — تُستخدم في كل سجلات الفحص ===== */
-/* الافتراضي في كل المنظومة: يومي. الاستثناء: قوائم الأصول وصفحات الملخصات اللي مش سجلات */
+/* 8.9.196: الافتراضي في كل المنظومة بقى «شهري». الاستثناء: قوائم الأصول وصفحات الملخصات اللي مش سجلات */
 function periodDefault(ns){
   if(ns==="eq"||ns==="eqforms")return "all";
   if(/^pg:(dash|me|chat|follow|actions|contractors|manpower|join|equip|settings)(:|$)/.test(ns))return "all";
-  return "day";
+  return "month";
 }
+/* الاختيارات القديمة المحفوظة على الجهاز بتترجع مرة واحدة للافتراضي الجديد */
+try{if(ui.periodsV!==2){ui.periods={};ui.periodsV=2}}catch(e){}
 function weekRange(d){const x=new Date((d||today())+"T00:00:00");const k=(x.getDay()+1)%7;x.setDate(x.getDate()-k);const L=z=>z.getFullYear()+"-"+pad(z.getMonth()+1)+"-"+pad(z.getDate());const a=L(x);x.setDate(x.getDate()+6);return [a,L(x)]}
 function periodSt(ns){
   if(!ui.periods)ui.periods={};
@@ -10081,7 +10083,7 @@ function wsMineRecords(){ const uid=ME.id,eid=myEmpId();
   const insp=(S.inspections||[]).filter(x=>x.inspectorUid===uid||(eid&&x.inspector1Id===eid));
   const perm=(S.permits||[]).filter(p=>p.createdBy===uid||(eid&&p.safetyId===eid));
   return {recs,insp,perm}; }
-async function wsMyFormsHTML(){ const ns="wsmine"; wsPeriodSeed(ns,"day");
+async function wsMyFormsHTML(){ const ns="wsmine"; wsPeriodSeed(ns,"month");
   let F2={}; try{F2=await loadForms2()}catch(e){}
   const {recs,insp,perm}=wsMineRecords();
   const R=recs.filter(r=>periodMatch(ns,r.date)),I=insp.filter(x=>periodMatch(ns,x.date)),P=perm.filter(p=>periodMatch(ns,p.date));
@@ -12260,7 +12262,8 @@ run();window.raCompact=compact;
 
 /* ===== 8.9.32: فترة سجل واحدة لكل المنظومة (شريط واحد فوق) بدل شرايط مكررة في كل قسم ===== */
 (function(){
-const G=()=>ui.gp||(ui.gp={mode:null,day:today(),month:thisMonth(),year:String(new Date().getFullYear())});
+/* 8.9.196: شريط الفترة بيفتح على «شهري» افتراضيًا (قبل كده كان «تلقائي») */
+const G=()=>ui.gp||(ui.gp={mode:"month",day:today(),month:thisMonth(),year:String(new Date().getFullYear())});
 periodSt=function(ns){if(!ui.periods)ui.periods={};
   if(!ui.periods[ns]){const g=G();ui.periods[ns]={mode:g.mode||periodDefault(ns),day:g.day,month:g.month,year:g.year}}
   return ui.periods[ns]};
@@ -12522,7 +12525,8 @@ function ptwOrg(p,html){
   const keepPrim=prim.slice(1).filter(b=>!main.includes(b));
   const menu=[...keepPrim,...rest.filter(b=>!keepPrim.includes(b))];
   main.forEach(b=>b.classList.add("pp-main"));
-  return main.map(b=>b.outerHTML).join("")+(menu.length?`<details class="pvmore" data-extra><summary class="btn">⋯ المزيد (${menu.length})</summary><div class="pvmenu">${menu.map(b=>b.outerHTML).join("")}</div></details>`:"")}
+  /* 8.9.196: كل الزرار باينة على طول — مفيش قايمة «المزيد» بتخبّي حاجة */
+  return [...main,...menu].map(b=>b.outerHTML).join("")}
 document.addEventListener("toggle",e=>{const d=e.target;if(!d||!d.classList||!d.classList.contains("pvmore")||!d.open)return;
   const m=d.querySelector(".pvmenu"),r=d.getBoundingClientRect(),w=Math.min(300,innerWidth-16);
   m.style.width=w+"px";m.style.top=(r.bottom+6)+"px";m.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+"px"},true);
@@ -14000,7 +14004,21 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
     const live=P.filter(p=>p.status==="open"||p.status==="approved").length;
     const pend=P.filter(p=>p.status==="requested"||p.status==="supok").length;
     const showAll=!!ui.todayPtwAll, PL=showAll?P.slice(0,120):P.slice(0,10);
+    const LATE=P.filter(p=>(p.status==="open"||p.status==="approved")&&(typeof ptwEndPassed==="function"?ptwEndPassed(p):false));
     const al=(()=>{try{return allowedTabs()||[]}catch(e){return []}})();
+
+    const lateCard=LATE.length?`<div class="card" style="border-inline-start:5px solid var(--bad)">
+      <h3 style="margin:0 0 4px">⏰ متأخر عن ميعاد الإغلاق <span class="pill p-canc">${LATE.length}</span></h3>
+      <p class="muted" style="font-size:13px;margin:0 0 10px">التصاريح دي عدّى موعد انتهائها وهي لسه مفتوحة. اقفلها أو مدّدها.</p>
+      <div class="list">${LATE.slice(0,8).map(p=>`<div class="li">
+          <span class="num">${esc(p.number||"—")}</span>
+          <div class="grow"><div class="t">${esc(p.location||p.desc||"—")}</div>
+          <div class="s">انتهى ${fmtDate(ptwEnd(p))}${p.to?" · "+esc(p.to):""}</div></div>
+          <button type="button" class="btn ghost sm" onclick="printPermit('${esc(p.id)}')">عرض</button>
+          <button type="button" class="btn sm danger" onclick="ptwClose('${esc(p.id)}')">اقفله</button>
+        </div>`).join("")}</div>
+      ${LATE.length>8?`<p class="muted" style="font-size:12.5px;margin:8px 0 0">و${LATE.length-8} كمان تحت في «تصاريحي».</p>`:""}
+    </div>`:"";
 
     const hero=`<div class="card" style="border-inline-start:5px solid var(--accent)">
       <h2 style="margin:0 0 2px;font-size:21px">أهلاً ${esc(nm||"بك")} 👋</h2>
@@ -14050,14 +14068,14 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
         <button type="button" class="li" onclick="printPermit('${esc(p.id)}')" style="width:100%;text-align:right;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;cursor:pointer">
           <span class="num">${esc(p.number||"—")}</span>
           <div class="grow"><div class="t">${esc(p.location||p.desc||"—")}</div>
-          <div class="s">${esc((PTW_TYPES[p.type]||{}).ar||"")} · ${fmtDate(p.date)}</div></div>
+          <div class="s">${esc((PTW_TYPES[p.type]||{}).ar||"")} · ${fmtDate(p.date)}${(p.status==="open"||p.status==="approved")&&(typeof ptwEndPassed==="function"&&ptwEndPassed(p))?' · <b style="color:var(--bad)">⏰ متأخر عن الإغلاق</b>':""}</div></div>
           ${statusPill(p.status)}
         </button>`).join("")}</div>
         ${P.length>PL.length||showAll&&P.length>10?`<button type="button" class="btn ghost sm" style="margin-top:10px" onclick="ui.todayPtwAll=${showAll?"false":"true"};show('ws_today')">${showAll?"اعرض أقل":"اعرض كل تصاريحي ("+P.length+")"}</button>`:""}`
        :`<div class="muted" style="padding:6px 0">لسه مفيش تصاريح باسمك — ابدأ من «أصدر تصريح» فوق.</div>`}
     </div>`;
 
-    return hero+permitCard+peopleCard+refCard+ptwCard;
+    return hero+lateCard+permitCard+peopleCard+refCard+ptwCard;
   }
   window.wsExecTodayHTML=wsExecTodayHTML;
 
@@ -14078,6 +14096,45 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
      if(k==="ws_today")return `<div id="wsBody"></div>`;
      return _s.apply(this,arguments);
    };}
+
+  /* ============================================================
+     8.9.195 — ترتيب صفحة «حسابي» لكل المستخدمين
+     بياناتي الأول، وبعدين المطلوب مني، وبعدين الطلبات والسجلات.
+     ============================================================ */
+  const ME_ORDER=[
+    {id:"meIdentity"},                       /* 1. بياناتي */
+    {h3:/^\s*المطلوب مني/},                   /* 2. المطلوب مني */
+    {id:"hrChainCard"},                      /* 3. إجازاتي وطلباتي (الكارت المدمج) */
+    {h3:/^\s*الإجازات والأذونات/},
+    {h3:/^\s*طلباتي/},
+    {h3:/^\s*التصاريح/},
+    {h3:/^\s*(النماذج|نماذجي|سجلاتي)/},
+    {h3:/^\s*(المتابعة|الإجراءات)/},
+    {h3:/^\s*(مؤشرات|مؤشراتي)/}
+  ];
+  function meRank(el){
+    const h=el.querySelector("h3,h2");const t=h?h.textContent:"";
+    for(let i=0;i<ME_ORDER.length;i++){const r=ME_ORDER[i];
+      if(r.id&&el.id===r.id)return i;
+      if(r.h3&&t&&r.h3.test(t))return i;
+    }
+    if(el.id==="roleGuide")return 900;       /* «اعرف دورك» مرجعي — آخر الصفحة */
+    return 100;                              /* أي حاجة تانية بترتيبها الطبيعي */
+  }
+  function meReorder(){
+    const b=document.getElementById("meBody");if(!b)return;
+    const kids=[...b.children];if(kids.length<2)return;
+    const idx=new Map(kids.map((el,i)=>[el,i]));
+    const sorted=kids.slice().sort((x,y)=>(meRank(x)-meRank(y))||(idx.get(x)-idx.get(y)));
+    if(sorted.every((el,i)=>el===kids[i]))return;   /* مترتبة خلاص */
+    const fr=document.createDocumentFragment();sorted.forEach(el=>fr.appendChild(el));
+    b.appendChild(fr);
+  }
+  window.meReorder=meReorder;
+  if(VIEWS&&VIEWS.me){const _mf=VIEWS.me.fill;
+    VIEWS.me.fill=async function(){const r=await _mf.apply(this,arguments);
+      try{meReorder();setTimeout(meReorder,120);setTimeout(meReorder,500)}catch(e){console.warn("meReorder",e)}
+      return r};}
 
   /* «حسابي» بدل «ملفي» لمساحة التنفيذ */
   {const _o=WS_DEF.ws_me.t;
