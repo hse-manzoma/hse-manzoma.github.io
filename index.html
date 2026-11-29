@@ -946,6 +946,19 @@ function showOnline(){
 
 /* ===== منبّه 7:45 للفريق ===== */
 const ALARM_KEY="hse_alarm_745";
+
+/* 8.9.190 — التنبيهات اليومية الثابتة (الصباح / البريك / نهاية اليوم) بقت قابلة للتعديل:
+   الوقت والعنوان والنص وتشغيل/إيقاف وهل تشتغل الجمعة. محفوظة في settings.dailyRem. */
+const DREM_DEF=[
+  {k:"morning",ic:"🌅",nm:"تنبيه الصباح",t:"07:45",title:"صباح الخير 🌅",body:"سجّل حضورك وافتح جولة السلامة.",on:true,fri:false},
+  {k:"break",  ic:"☕",nm:"تنبيه البريك", t:"12:55",title:"☕ وقت البريك — روح ريّح وصلّي",body:"خد راحتك وصلّي، ورجّع نفسك.",on:true,fri:false},
+  {k:"end",    ic:"🕒",nm:"نهاية اليوم",  t:"15:00",title:"🕒 يومك قرب يخلص",body:"اقفل التصاريح المفتوحة وسجّل الانصراف.",on:true,fri:false}
+];
+function dremAll(){let o={};try{o=(S.settings&&S.settings.dailyRem)||{}}catch(e){}
+  return DREM_DEF.map(d=>({...d,...(o[d.k]||{})}))}
+function dremGet(k){return dremAll().find(d=>d.k===k)||DREM_DEF[0]}
+function dremMin(t){const m=/^(\d{1,2}):(\d{2})$/.exec(String(t||""));return m?(+m[1])*60+(+m[2]):null}
+function dremHM(t){const m=dremMin(t);return m==null?"--:--":`${String(Math.floor(m/60)).padStart(2,"0")}:${String(m%60).padStart(2,"0")}`}
 function alarm745(){
   /* فايبريشن: 3 × (500ms شغّال + 200ms وقفة) */
   if(navigator.vibrate)navigator.vibrate([600,150,600,150,600,150,600,150,600]);
@@ -956,16 +969,18 @@ function alarm745(){
     beep(ctx.currentTime,0.4);beep(ctx.currentTime+0.55,0.4);beep(ctx.currentTime+1.1,0.6);
   }catch(e){}
   /* إشعار المتصفح */
+  const _d=dremGet("morning");
   if(Notification.permission==="granted"){
-    new Notification("🔔 تنبيه الفريق — 7:45",{body:"حان وقت التجمع / الإبلاغ الصباحي",icon:"brand-sanad-mark.svg",requireInteraction:true});
+    new Notification(_d.title||("🔔 تنبيه الفريق — "+dremHM(_d.t)),{body:_d.body||"حان وقت التجمع / الإبلاغ الصباحي",icon:"brand-sanad-mark.svg",requireInteraction:true});
   }
-  toast("🔔 منبّه 7:45 — حان وقت التجمع!");
+  toast("🔔 "+(_d.title||("منبّه "+dremHM(_d.t))));
 }
 function scheduleAlarm745(){
   clearTimeout(window._alarm745T);
   const now=new Date();
   const next=new Date(now);
-  next.setHours(7,45,0,0);
+  const _m=dremMin(dremGet("morning").t);
+  next.setHours(Math.floor((_m==null?465:_m)/60),(_m==null?465:_m)%60,0,0);
   if(next<=now)next.setDate(next.getDate()+1);
   const ms=next-now;
   window._alarm745T=setTimeout(()=>{alarm745();scheduleAlarm745()},ms);
@@ -975,7 +990,7 @@ function toggleAlarm(enable){
   if(enable){
     if(Notification.permission==="default")Notification.requestPermission().then(p=>{if(p==="granted")scheduleAlarm745()});
     else scheduleAlarm745();
-    toast("✅ المنبّه شغّال — 7:45 كل يوم");
+    toast("✅ المنبّه شغّال — "+dremHM(dremGet("morning").t)+" كل يوم");
   }else{
     clearTimeout(window._alarm745T);
     toast("🔕 المنبّه اتوقف");
@@ -985,7 +1000,7 @@ function toggleAlarm(enable){
 function updateAlarmBtn(){
   const on=localStorage.getItem(ALARM_KEY)==="1";
   const b=document.getElementById("alarmToggleBtn");
-  if(b){b.textContent=on?"🔔 منبّه 7:45 شغّال":"🔕 منبّه 7:45 موقف";b.style.background=on?"var(--accent)":""}
+  if(b){const hm=dremHM(dremGet("morning").t);b.textContent=on?("🔔 منبّه "+hm+" شغّال"):("🔕 منبّه "+hm+" موقف");b.style.background=on?"var(--accent)":""}
 }
 /* تشغيل المنبّه تلقائياً عند فتح الصفحة لو كان مفعّلاً */
 window.addEventListener("load",()=>{
@@ -2246,7 +2261,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.188";
+const APP_VER="8.9.190";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -6415,11 +6430,17 @@ async function enablePush(){
 async function disablePush(){try{const reg=await navigator.serviceWorker.getRegistration();const s=await reg?.pushManager.getSubscription();if(s){await SB.from("push_subs").delete().eq("endpoint",s.endpoint);await s.unsubscribe()}toast("اتقفلت التنبيهات");refresh()}catch(e){toast("حصلت مشكلة")}}
 async function testPush(){try{const x=await notifyCall({action:"test",slot:"morning"},true);toast(x.sent?"اتبعت تنبيه تجربة ✔":"مفيش جهاز متفعل عليه التنبيهات")}catch(e){toast("التجربة فشلت")}}
 /* in-app fallback while the app is open */
-const SLOT_T=[["morning",465],["break",775],["end",900]];
+/* 8.9.190: المواعيد والنصوص من settings.dailyRem (مش ثابتة في الكود) */
+function slotT(){return dremAll().filter(d=>d.on!==false).map(d=>[d.k,dremMin(d.t)]).filter(x=>x[1]!=null)}
 function cairoMin(){const p=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Cairo",hour:"2-digit",minute:"2-digit",weekday:"short",year:"numeric",month:"2-digit",day:"2-digit",hour12:false}).formatToParts(new Date()).map(x=>[x.type,x.value]));return {min:(+p.hour%24)*60+ +p.minute,day:`${p.year}-${p.month}-${p.day}`,wd:p.weekday}}
-async function inAppTick(){if(!booted||!db||!ME.id)return;const c=cairoMin();if(c.wd==="Fri")return;const s=SLOT_T.find(([,m])=>c.min>=m&&c.min<m+20);if(!s)return;
+async function inAppTick(){if(!booted||!db||!ME.id)return;const c=cairoMin();
+  if(!notifCatOn("daily"))return;
+  const s=slotT().find(([,m])=>c.min>=m&&c.min<m+20);if(!s)return;
+  const D=dremGet(s[0]);if(c.wd==="Fri"&&!D.fri)return;
   const key=`hse.n.${c.day}.${s[0]}`;try{if(localStorage.getItem(key))return;localStorage.setItem(key,"1")}catch(e){return}
-  let msg;try{msg=await notifyCall({action:"msg",slot:s[0]},true)}catch(e){return}showReminder(msg)}
+  let msg={title:D.title,body:D.body,url:"./"};
+  try{const r=await notifyCall({action:"msg",slot:s[0]},true);if(r&&r.title&&!(S.settings&&S.settings.dailyRem&&S.settings.dailyRem[s[0]]))msg=r}catch(e){}
+  showReminder(msg)}
 let ptwAlarmAudio=null;
 function ptwAlarmSoundOn(){try{return localStorage.getItem("hse.ptwAlarmSound")!=="off"}catch(e){return true}}
 async function armPtwAlarmAudio(){if(!ptwAlarmSoundOn())return;try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;ptwAlarmAudio=ptwAlarmAudio||new C();if(ptwAlarmAudio.state==="suspended")await ptwAlarmAudio.resume()}catch(e){}}
@@ -6445,15 +6466,15 @@ async function pushReadiness(){
 async function meMenu(){SHEET_FORCE=true;try{meMenuBase()}finally{SHEET_FORCE=false}const form=$("shForm");if(!form)return;const st=await pushState();const sg=await mySig();
   const box=document.createElement("div");box.className="card";box.style.cssText="margin-top:14px;padding:12px";
   box.innerHTML=`<div class="li" style="border:0"><div class="grow"><div class="t">✍ توقيعي</div><div class="s">${sg?"متسجل — بيظهر لأطراف المستند بعد توقيعك":"لسه ما ضفتش توقيعك"}</div></div>${sg?`<img src="${sg}" alt="" style="height:34px;max-width:120px;background:#fff;border-radius:6px;padding:2px">`:""}<button type="button" class="btn sm" id="mmSig">${sg?"تغيير":"إضافة توقيع"}</button></div>
-     <div class="li"><div class="grow"><div class="t">🔔 التنبيهات اليومية</div><div class="s">7:45 صباحاً · 12:55 الضهر · 3:00 العصر${st==="unsupported"?(isIOS()?" — ثبّت المنظومة على الشاشة الرئيسية الأول":" — المتصفح مش بيدعمها"):st==="denied"?" — مقفولة من إعدادات المتصفح":""}</div></div>${st==="on"?`<button type="button" class="btn ghost sm" id="mmTest">تجربة</button><button type="button" class="btn ghost sm" id="mmOff">إيقاف</button>`:st==="off"?`<button type="button" class="btn sm primary" id="mmOn">تفعيل</button>`:""}</div>
+     <div class="li"><div class="grow"><div class="t">🔔 التنبيهات اليومية</div><div class="s">${dremAll().map(d=>dremHM(d.t)+(d.on===false?" (موقوف)":"")).join(" · ")}${st==="unsupported"?(isIOS()?" — ثبّت المنظومة على الشاشة الرئيسية الأول":" — المتصفح مش بيدعمها"):st==="denied"?" — مقفولة من إعدادات المتصفح":""}</div></div>${st==="on"?`<button type="button" class="btn ghost sm" id="mmTest">تجربة</button><button type="button" class="btn ghost sm" id="mmOff">إيقاف</button>`:st==="off"?`<button type="button" class="btn sm primary" id="mmOn">تفعيل</button>`:""}</div>
      <div class="li"><div class="grow"><div class="t">📲 جاهزية التنبيه والجهاز نايم</div><div class="s">خطوات تخلّي الإشعار يرن ويصحّي الموبايل حتى والشاشة مقفولة</div></div><button type="button" class="btn sm" onclick="pushReadiness()">افتح الدليل</button></div>
-     <div class="li"><div class="grow"><div class="t">⏰ منبّه الفريق 7:45</div><div class="s">فايبريشن + صوت قوي على جهازك كل يوم الساعة 7:45 صباحاً — حتى بدون إنترنت</div></div><button type="button" class="btn sm" id="alarmToggleBtn" onclick="toggleAlarm(localStorage.getItem('${ALARM_KEY}')!=='1')">${localStorage.getItem(ALARM_KEY)==="1"?"🔔 شغّال — إيقاف":"🔕 تفعيل المنبّه"}</button><button type="button" class="btn ghost sm" onclick="alarm745()" title="تجربة الآن">▶ تجربة</button></div>
+     <div class="li"><div class="grow"><div class="t">⏰ منبّه الفريق ${dremHM(dremGet("morning").t)}</div><div class="s">فايبريشن + صوت قوي على جهازك كل يوم الساعة ${dremHM(dremGet("morning").t)} — حتى بدون إنترنت</div></div><button type="button" class="btn sm" id="alarmToggleBtn" onclick="toggleAlarm(localStorage.getItem('${ALARM_KEY}')!=='1')">${localStorage.getItem(ALARM_KEY)==="1"?"🔔 شغّال — إيقاف":"🔕 تفعيل المنبّه"}</button><button type="button" class="btn ghost sm" onclick="alarm745()" title="تجربة الآن">▶ تجربة</button></div>
      <div class="li"><div class="grow"><div class="t">🚨 صوت نهاية التصريح</div><div class="s">تنبيه صوتي قصير وخفيف عند وصول إشعار التصريح.</div></div><button type="button" class="btn sm ${ptwAlarmSoundOn()?"primary":""}" id="mmAlarm">${ptwAlarmSoundOn()?"كتم الصوت":"تفعيل الصوت"}</button></div>`;
   form.insertBefore(box,form.querySelector("#shMsg"));
   $("mmSig").onclick=()=>sigEditor();if($("mmOn"))$("mmOn").onclick=async()=>{if(await enablePush())meMenu()};if($("mmOff"))$("mmOff").onclick=async()=>{await disablePush();meMenu()};if($("mmTest"))$("mmTest").onclick=testPush;if($("mmAlarm"))$("mmAlarm").onclick=togglePtwAlarmSound}
 async function remindCardHTML(){const st=await pushState();let dis=false;try{dis=localStorage.getItem("hse.pushAsk")==="no"}catch(e){}
   if(st==="on"||st==="denied"||dis)return "";
-  return `<div class="card" style="margin-bottom:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-inline-start:4px solid var(--accent)"><div style="font-size:26px">🔔</div><div class="grow" style="min-width:200px"><b>فعّل تنبيهات اليوم</b><div class="muted" style="font-size:13px">صباح الفل الساعة 7:45 ومعاه نصيحة شغلك · تنبيه البريك 12:55 · ملخص آخر اليوم 3:00.${st==="unsupported"&&isIOS()?" على الآيفون ثبّت المنظومة على الشاشة الرئيسية الأول.":""}</div></div>${st==="off"?`<button class="btn primary keep" onclick="enablePush()">تفعيل</button>`:""}<button class="btn ghost sm" onclick="try{localStorage.setItem('hse.pushAsk','no')}catch(e){};this.closest('.card').remove()">مش دلوقتي</button></div>`}
+  return `<div class="card" style="margin-bottom:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-inline-start:4px solid var(--accent)"><div style="font-size:26px">🔔</div><div class="grow" style="min-width:200px"><b>فعّل تنبيهات اليوم</b><div class="muted" style="font-size:13px">${dremAll().map(d=>esc(d.nm)+" "+dremHM(d.t)).join(" · ")}.${st==="unsupported"&&isIOS()?" على الآيفون ثبّت المنظومة على الشاشة الرئيسية الأول.":""}</div></div>${st==="off"?`<button class="btn primary keep" onclick="enablePush()">تفعيل</button>`:""}<button class="btn ghost sm" onclick="try{localStorage.setItem('hse.pushAsk','no')}catch(e){};this.closest('.card').remove()">مش دلوقتي</button></div>`}
 {const _df=VIEWS.dash.fill;VIEWS.dash.fill=function(){_df.call(this);remindCardHTML().then(h=>{const el=$("dRem");if(el&&h&&!document.getElementById("pushAsk")){el.insertAdjacentHTML("afterbegin",`<div id="pushAsk">${h}</div>`)}});
   mySig().then(sg=>{const el=$("dRem");if(el&&!sg&&!$("sigAsk")&&ME.id)el.insertAdjacentHTML("afterbegin",`<div class="banner" id="sigAsk" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="grow">✍ ضيف توقيعك عشان تقدر تعتمد التصاريح والنماذج اللي اسمك عليها.</span><button class="btn sm" onclick="sigEditor()">إضافة توقيعي</button></div>`)})}}
 
@@ -6717,7 +6738,38 @@ function notifThin(uids,title,body,url){
       NOTIF_RECENT.set(same,now);if(burst)NOTIF_RECENT.set(burst,now);
       return !dupSame&&!dupDoc})}catch(e){return uids}
 }
-async function notifyUsers(uids,title,body,url="./"){uids=[...new Set((uids||[]).filter(u=>u&&u!==ME.id))];uids=notifThin(uids,title,body,url);if(!uids.length)return;
+/* 8.9.189 — تصنيف التنبيهات: كل تنبيه في المنظومة بيعدّي من هنا، فالتحكم في مكان واحد.
+   الترتيب مهم — أول تطابق هو التصنيف. */
+const NOTIF_CATS=[
+  ["firstaid","🚑 الإسعافات الأولية",/إسعاف/,true],
+  ["incident","🚨 الحوادث",/حادث/,true],
+  ["viol","⚠️ المخالفات",/مخالفة/,false],
+  ["ra","🛡 تقييم المخاطر",/تقييم (مخاطر|المخاطر)/,false],
+  ["ptw","📄 تصاريح العمل",/تصريح|التصريح|تمديد|توقيعك/,false],
+  ["equip","🧰 المعدات والفحص",/معدة|المعدة|فحص/,false],
+  ["leave","🌴 الإجازات والأذونات",/إجاز|إذن|الإجازة/,false],
+  ["attend","📍 الحضور",/حضور/,false],
+  ["tasks","📋 المهام والإجراءات",/مهمة|إجراء تصحيحي/,false],
+  ["follow","🔔 متابعة الفريق",/متابعة الفريق/,false],
+  ["sched","⏰ التنبيهات بمواعيد",/__SCHED__/,false],
+  ["daily","🌅 التنبيهات اليومية (صباح/بريك/نهاية اليوم)",/__DAILY__/,false],
+  ["records","🗂 النماذج والسجلات",/نموذج|سجل|اعتماد|إحالة|تعديل/,false],
+  ["other","📨 غير مصنّفة",/.*/,false]
+];
+function notifCat(title,cat){
+  if(cat)return NOTIF_CATS.find(c=>c[0]===cat)||NOTIF_CATS[NOTIF_CATS.length-1];
+  const t=String(title||"");
+  return NOTIF_CATS.find(c=>c[2].test(t))||NOTIF_CATS[NOTIF_CATS.length-1];
+}
+function notifCatOn(k){
+  const c=NOTIF_CATS.find(x=>x[0]===k);
+  if(c&&c[3])return true;                       /* الحرجة ما بتتقفلش */
+  try{return (S.settings?.notifOff||{})[k]!==true}catch(e){return true}
+}
+async function notifyUsers(uids,title,body,url="./",cat){
+  const C=notifCat(title,cat);
+  if(!notifCatOn(C[0]))return;                  /* الفئة دي مقفولة من الإعدادات */
+  uids=[...new Set((uids||[]).filter(u=>u&&u!==ME.id))];uids=notifThin(uids,title,body,url);if(!uids.length)return;
   try{await SB.from("notif").insert(uids.map(u=>({to_uid:u,title,body,url})))}catch(e){}
   try{await notifyCall({action:"send",to:uids,title,body,url,urgency:"high",ttl:86400,priority:"high"},true)}catch(e){}}
 async function loadNotifs(){try{const {data}=await SB.from("notif").select("*").eq("to_uid",ME.id).order("at",{ascending:false}).limit(150);NOTIFS=data||[];bellBadge();try{window.dispatchEvent(new Event("hse-notifs-loaded"))}catch(e){}}catch(e){}}
@@ -13683,7 +13735,7 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
     const to=taTargets(a);
     if(!to.length){if(manual)toast("مفيش حد في الفئة دي");return false}
     try{
-      await notifyUsers(to,a.title||"تنبيه",a.body||"","?go=me");
+      await notifyUsers(to,a.title||"تنبيه",a.body||"","?go=me","sched");
       await upsert("teamalerts",id,{lastSent:today(),lastAt:Date.now(),lastCount:to.length});
       if(manual)toast(`اتبعت لـ ${to.length} شخص`);
       return true;
@@ -13734,10 +13786,76 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
          <button type="button" class="btn primary" onclick="taForm()">+ تنبيه جديد</button>
          <button type="button" class="btn" onclick="taPresetSheet()">⚡ جاهزة</button>
+         <button type="button" class="btn ghost" onclick="notifCenterSheet()">🔕 مركز التنبيهات</button>
        </div>
        <div class="list">${L.length?L.map(taLine).join(""):'<p class="muted">مفيش تنبيهات. ابدأ من «جاهزة».</p>'}</div>
        <p class="muted" style="font-size:12.5px;margin-top:14px">⚠️ التنبيه بيتبعت من أي جهاز فاتح المنظومة وقت الميعاد. لو مفيش حد فاتح، بيتبعت أول ما حد يفتح خلال ربع ساعة من الموعد — وبعد كده بيتأجل لليوم اللي بعده.</p>`,
       null,null);
+  };
+
+  /* ===== مركز التنبيهات: تشغيل/إيقاف كل فئة في المنظومة ===== */
+  window.notifCenterSheet=function(){
+    if(!can("sys.admin")){toast("للأدمن بس");return}
+    const off=(S.settings&&S.settings.notifOff)||{};
+    const rows=NOTIF_CATS.map(([k,label,re,critical])=>{
+      const on=critical||off[k]!==true;
+      return `<div class="li"><div class="grow">
+          <div class="t">${esc(label)}</div>
+          <div class="s">${critical?"<b>حرجة — مايتقفلش</b>":(on?"بتتبعت للفريق":"مقفولة — مش بتتبعت لحد")}</div>
+        </div>
+        <span class="pill ${on?"p-appr":"p-closed"}">${on?"شغالة":"مقفولة"}</span>
+        ${critical?"":`<button class="btn ghost sm" onclick="notifCatToggle('${k}')">${on?"اقفلها":"شغّلها"}</button>`}
+      </div>`;
+    }).join("");
+    const drows=dremAll().map(d=>`<div class="li"><div class="grow">
+          <div class="t">${d.ic} ${esc(d.nm)} — <span class="num">${dremHM(d.t)}</span></div>
+          <div class="s">${esc(d.title||"")}</div>
+          <div class="s muted">${esc(d.body||"")}${d.fri?" · بيشتغل الجمعة كمان":" · مقفول يوم الجمعة"}</div>
+        </div>
+        <span class="pill ${d.on===false?"p-closed":"p-appr"}">${d.on===false?"موقوف":"شغّال"}</span>
+        <button class="btn ghost sm" onclick="dremForm('${d.k}')">عدّل</button></div>`).join("");
+    openSheet("🔕 مركز التنبيهات",
+      `<h4 style="margin:0 0 4px">🌅 التنبيهات اليومية الثابتة</h4>
+       <p class="muted" style="margin:0 0 8px;font-size:13px">دي اللي بتوصلك كل يوم: الصباح، <b>البريك (روح ريّح وصلّي)</b>، ونهاية اليوم. عدّل الوقت والكلام بنفسك.</p>
+       <div class="list">${drows}</div>
+       <h4 style="margin:16px 0 4px">📨 باقي تنبيهات المنظومة</h4>
+       <p class="muted" style="margin:0 0 8px;font-size:13px">المنظومة بتبعت تنبيهات من <b>٥٦ موضع</b> مقسّمين على الفئات دي. اقفل أي فئة وهي تتوقف عن الفريق كله فورًا.</p>
+       <div class="list">${rows}</div>
+       <p class="muted" style="font-size:12.5px;margin-top:14px">الحوادث والإسعافات <b>مايتقفلوش</b> — دي تنبيهات سلامة حرجة.<br>
+       الإعداد ده بيتطبق على <b>كل الفريق</b> في الموقع الحالي، مش على حسابك لوحدك.</p>`,
+      null,null);
+  };
+  window.dremForm=function(k){
+    if(!can("sys.admin")){toast("للأدمن بس");return}
+    const d=dremGet(k);
+    openSheet(`${d.ic} ${d.nm}`,
+      `<div class="form">
+        ${f("الوقت (٢٤ ساعة)","t",{type:"time",value:dremHM(d.t)})}
+        ${f("شغّال؟","on",{value:d.on===false?"0":"1",opts:[["1","شغّال"],["0","موقوف"]]})}
+        ${f("العنوان","title",{value:d.title||"",full:true})}
+        ${f("النص","body",{type:"textarea",full:true,value:d.body||"",attrs:'rows="3"'})}
+        ${f("يشتغل يوم الجمعة؟","fri",{value:d.fri?"1":"0",opts:[["0","لأ — الجمعة راحة"],["1","آه كمان الجمعة"]]})}
+      </div>
+      <p class="muted" style="font-size:12.5px">التعديل ده بيمشي على <b>كل الفريق</b>. البانر اللي بيظهر جوه المنظومة بيتغير على طول؛ أما إشعار الموبايل والجهاز نايم فميعاده متظبط على السيرفر (Supabase cron) ومحتاج يتغيّر هناك كمان.</p>`,
+      async fd=>{
+        const t=dremHM(fd.t);if(t==="--:--")return "اكتب الوقت صح";
+        const cur={...((S.settings&&S.settings.dailyRem)||{})};
+        cur[k]={t,on:fd.on==="1",title:(fd.title||"").trim(),body:(fd.body||"").trim(),fri:fd.fri==="1"};
+        const ok=await write(()=>upsert("settings","main",{dailyRem:cur}),"اتحفظ ✔");
+        if(ok){try{S.settings.dailyRem=cur}catch(e){}
+          try{if(localStorage.getItem(ALARM_KEY)==="1")scheduleAlarm745();updateAlarmBtn()}catch(e){}
+          const r=document.getElementById("overlayRoot");if(r)r.innerHTML="";setTimeout(notifCenterSheet,250)}
+        return ok?null:"الحفظ فشل";
+      },"حفظ");
+  };
+
+  window.notifCatToggle=async function(k){
+    const c=NOTIF_CATS.find(x=>x[0]===k); if(!c||c[3])return;
+    const off={...((S.settings&&S.settings.notifOff)||{})};
+    off[k]=off[k]===true?false:true;
+    const ok=await write(()=>upsert("settings","main",{notifOff:off}),off[k]?"اتقفلت":"اتشغلت");
+    if(ok){try{S.settings.notifOff=off}catch(e){}
+      const r=document.getElementById("overlayRoot");if(r)r.innerHTML="";setTimeout(notifCenterSheet,250)}
   };
 
   window.taPresetSheet=function(){
