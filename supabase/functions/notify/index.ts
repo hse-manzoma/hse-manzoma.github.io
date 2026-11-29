@@ -73,9 +73,23 @@ Deno.serve(async (req) => {
     return { slot, title: t[0], body: t[1], on, fri };
   }
 
+  // 8.9.191: السر بيتولد ويتخزن في قاعدة البيانات (cron_cfg) — فمفيش سر بيتكتب باليد.
+  // لسه بيقبل CRON_SECRET كـ env لو حد مظبطه بالطريقة القديمة.
+  async function cronOk(req: Request) {
+    const got = req.headers.get("x-cron-secret") ?? "";
+    if (!got) return false;
+    const env = Deno.env.get("CRON_SECRET");
+    if (env && got === env) return true;
+    try {
+      const { data } = await admin.from("cron_cfg").select("v").eq("k", "cron_secret").limit(1);
+      const db = (data?.[0] as any)?.v;
+      return !!db && got === db;
+    } catch (_e) { return false; }
+  }
+
   // مجدول (cron) — بسر
   if (action === "remind") {
-    if (req.headers.get("x-cron-secret") !== Deno.env.get("CRON_SECRET")) return json({ error: "forbidden" }, 403);
+    if (!(await cronOk(req))) return json({ error: "forbidden" }, 403);
     const m = await dremText(String(b.slot ?? "morning"));
     if (!m.on) return json({ sent: 0, skipped: "off" });
     const wd = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", weekday: "short" }).format(new Date());
