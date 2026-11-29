@@ -1651,7 +1651,7 @@ const allTabs=lv=>Object.fromEntries(Object.keys(TAB_NAMES).map(k=>[k,lv]));
 const BUILTIN_ROLES={admin:{ar:"مدير المنظومة",tabs:allTabs("full"),fixed:1},
   hse:{ar:"أخصائي سلامة",tabs:{dash:"view",actions:"full",ptw:"edit",ppe:"edit",manpower:"edit",contractors:"edit",equip:"edit",forms:"edit",kpi:"edit"}},
   store:{ar:"أمين مخزن المهمات",tabs:{dash:"view",ppe:"edit"}},
-  sup:{ar:"مشرف / مهندس موقع",tabs:{dash:"view",actions:"edit",ptw:"edit",forms:"edit"}},
+  sup:{ar:"مشرف / مهندس موقع",tabs:{dash:"view",actions:"edit",ptw:"edit",forms:"edit",manpower:"view",contractors:"view"}},
   hr:{ar:"شؤون عاملين / حضور",tabs:{dash:"view",team:"edit",manpower:"edit"}},
   mgmt:{ar:"الإدارة العليا (مشاهدة فقط)",tabs:{dash:"view",report:"view",kpi:"view",actions:"view"}}};
 function ROLES_ALL(){return {...BUILTIN_ROLES,...(S.settings.roles||{})}}
@@ -1686,7 +1686,8 @@ function tabsMatrix(cur){const known=new Set(TAB_GROUPS.flatMap(g=>g[1]));const 
    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button type="button" class="btn ghost sm" onclick="permFill(this,'view')">الكل مشاهدة</button><button type="button" class="btn ghost sm" onclick="permFill(this,'edit')">الكل إضافة وتعديل</button><button type="button" class="btn ghost sm" onclick="permFill(this,'')">مسح الكل</button><button type="button" class="btn sm" onclick="permPreset(this)" title="يعبّي الجدول بالصلاحيات الموصى بها للدور المختار">⭐ الموصى به للدور</button></div>
    <div class="tbl" style="border:0"><table><tbody>${G.map(([t,ks])=>`<tr><td colspan="2" style="background:var(--accent-soft);font-weight:700;font-size:13px">${t}</td></tr>${ks.filter(k=>TAB_NAMES[k]).map(row).join("")}`).join("")}</tbody></table></div></div>`}
 /* 8.5.0: الصلاحيات الموصى بها لكل دور (المشرف التنفيذي: يومه وتصاريحه وإجراءاته هو بس، من غير سجلات أو مخزن) */
-const ROLE_RECO={sup:{dash:"view",ptw:"edit",actions:"edit"},eng:{dash:"view",ptw:"edit",actions:"edit"}};
+const ROLE_RECO={sup:{dash:"view",ptw:"edit",actions:"edit",forms:"edit",manpower:"view",contractors:"view"},
+  eng:{dash:"view",ptw:"edit",actions:"edit",forms:"edit",manpower:"view",contractors:"view"}};
 function permPreset(btn){const fm=btn.closest("form")||btn.closest(".form")||document;const role=btn.dataset.role||fm.querySelector('[name="role"]')?.value||(window._roleKeyEditing||"");
   const pr=ROLE_RECO[role]||BUILTIN_ROLES[role]?.tabs;if(!pr||role==="custom"){toast("اختار دور أساسي الأول (مش «مخصص»)");return}
   btn.closest(".field").querySelectorAll('select[name^="lv_"]').forEach(x=>{x.value=pr[x.name.slice(3)]||""});toast("اتعبّت بالموصى به — دوس حفظ")}
@@ -2261,7 +2262,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.190";
+const APP_VER="8.9.191";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -13908,7 +13909,144 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
     },id?"حفظ":"ضيف التنبيه");
   };
 })();
+
+/* ============================================================
+   8.9.191 — مساحة التنفيذ: صفحتين بس
+   «اليوم» + «حسابي» — لمهندس ومدير ومشرف التنفيذ.
+   ============================================================ */
 </script>
+<script>
+(function(){
+  if(typeof WS_DEF==="undefined")return;
+
+  /* مين اللي يشوف المساحة دي */
+  const EXEC_ROLES=["sup","eng","mgr","cm","exec"];
+  function isExecPersona(){
+    try{
+      if(can("sys.admin"))return false;
+      const r=myRole();
+      if(EXEC_ROLES.includes(r))return true;
+      const ar=String((ROLES_ALL()[r]||{}).ar||"");
+      return /تنفيذ/.test(ar);
+    }catch(e){return false}
+  }
+  window.isExecPersona=isExecPersona;
+
+  const N=s=>{try{return normName(s||"")}catch(e){return String(s||"").trim()}};
+
+  /* ---------- تصاريحي ---------- */
+  function myPermits(){
+    const me=ME.id,mn=N(myEmpName());
+    return (S.permits||[]).filter(p=>
+        p.createdBy===me||p.engUid===me||p.supUid===me||
+        (mn&&(N(p.requester)===mn||N(p.siteEng)===mn||N(p.supervisor)===mn)))
+      .sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||num(b.serial)-num(a.serial));
+  }
+  window.myPermits=myPermits;
+
+  /* ---------- المحال إليّ للحل ---------- */
+  function myReferred(){
+    const me=myEmpId(),mn=N(myEmpName());
+    try{
+      return deriveActions().filter(a=>a.status!=="closed"&&a.status!=="dismissed"&&
+        ((me&&a.ownerId===me)||(mn&&a.ownerName&&N(a.ownerName).includes(mn))))
+        .sort((a,b)=>(a.late===b.late?0:a.late?-1:1)||String(a.due||"").localeCompare(String(b.due||"")));
+    }catch(e){return []}
+  }
+
+  /* ---------- الصفحة ---------- */
+  function wsExecTodayHTML(){
+    const nm=(myEmpName()||"").split(" ").slice(0,2).join(" ");
+    const P=myPermits(),R=myReferred();
+    const live=P.filter(p=>p.status==="open"||p.status==="approved").length;
+    const pend=P.filter(p=>p.status==="requested"||p.status==="supok").length;
+    const showAll=!!ui.todayPtwAll, PL=showAll?P.slice(0,120):P.slice(0,10);
+    const al=(()=>{try{return allowedTabs()||[]}catch(e){return []}})();
+
+    const hero=`<div class="card" style="border-inline-start:5px solid var(--accent)">
+      <h2 style="margin:0 0 2px;font-size:21px">أهلاً ${esc(nm||"بك")} 👋</h2>
+      <div style="font-size:15px;margin-bottom:10px">نتمنى لك <b>يوم عمل آمن</b>.</div>
+      <div class="muted" style="font-size:13.5px;line-height:1.9">
+        التزم وألزم العاملين بإجراءات ومهمات السلامة والوقاية.<br>
+        <b style="color:var(--accent)">🦺 السلامة مسؤولية الجميع.</b>
+      </div></div>`;
+
+    const permitCard=`<div class="card">
+      <h3 style="margin:0 0 4px">📄 أصدر تصريح عمل</h3>
+      <p class="muted" style="font-size:13.5px;line-height:1.95;margin:0 0 12px">
+        بلّغنا بمهامك، وحدّد <b>مشرفك</b> و<b>عمالتك</b> و<b>مسؤول سلامة موقع العمل</b>،
+        وقيّم <b>مخاطر الأعمال</b> وساعدنا للسيطرة عليها.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn primary" onclick="ptwForm()">+ أصدر تصريح</button>
+        ${al.includes("forms")?`<button type="button" class="btn ghost" onclick="recordForm('F-HSE-07-03')">👀 بلّغ عن وضع غير آمن</button>`:""}
+      </div>
+      ${(live||pend)?`<div class="muted" style="font-size:12.5px;margin-top:10px">عندك <b>${live}</b> تصريح شغّال${pend?` · <b>${pend}</b> مستني اعتماد`:""}</div>`:""}
+    </div>`;
+
+    const peopleBtns=[
+      al.includes("manpower")?`<button type="button" class="btn" onclick="show('manpower')">👷 القوى العاملة</button>`:"",
+      al.includes("contractors")?`<button type="button" class="btn" onclick="show('contractors')">🏢 المقاولون</button>`:""
+    ].filter(Boolean).join("");
+    const peopleCard=peopleBtns?`<div class="card">
+      <h3 style="margin:0 0 4px">👷 القوى العاملة والمقاولون</h3>
+      <p class="muted" style="font-size:13px;margin:0 0 10px">عمالتك والمقاول المسؤول عنها.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${peopleBtns}</div></div>`:"";
+
+    const refCard=`<div class="card">
+      <h3 style="margin:0 0 4px">⚠️ محال إليّ للحل ${R.length?`<span class="pill ${R.some(a=>a.late)?"p-canc":"p-open"}">${R.length}</span>`:""}</h3>
+      <p class="muted" style="font-size:13px;margin:0 0 10px">الأوضاع والتصرفات غير الآمنة والمخالفات اللي اتحالت عليك.</p>
+      ${R.length?`<div class="list">${R.slice(0,12).map(a=>`
+        <button type="button" class="li" onclick="actionForm('${esc(a.id)}')" style="width:100%;text-align:right;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;cursor:pointer">
+          <div class="grow"><div class="t">${esc(a.title||"")}</div>
+          <div class="s">${esc(a.kind||"")}${a.place?" · "+esc(a.place):""}${a.due?" · الموعد "+fmtDate(a.due):""}</div></div>
+          ${a.late?'<span class="pill p-canc">متأخر</span>':'<span class="pill p-open">مفتوح</span>'}
+        </button>`).join("")}</div>${R.length>12?`<p class="muted" style="font-size:12.5px;margin:8px 0 0">${R.length-12} بند كمان — افتح «المتابعة والإجراءات».</p>`:""}`
+       :`<div class="muted" style="padding:6px 0">مفيش حاجة محالة عليك دلوقتي ✔</div>`}
+    </div>`;
+
+    const ptwCard=`<div class="card">
+      <h3 style="margin:0 0 4px">🗂 تصاريحي ${P.length?`<span class="pill p-open">${P.length}</span>`:""}</h3>
+      <p class="muted" style="font-size:13px;margin:0 0 10px">من الأحدث للأقدم.</p>
+      ${PL.length?`<div class="list">${PL.map(p=>`
+        <button type="button" class="li" onclick="printPermit('${esc(p.id)}')" style="width:100%;text-align:right;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;cursor:pointer">
+          <span class="num">${esc(p.number||"—")}</span>
+          <div class="grow"><div class="t">${esc(p.location||p.desc||"—")}</div>
+          <div class="s">${esc((PTW_TYPES[p.type]||{}).ar||"")} · ${fmtDate(p.date)}</div></div>
+          ${statusPill(p.status)}
+        </button>`).join("")}</div>
+        ${P.length>PL.length||showAll&&P.length>10?`<button type="button" class="btn ghost sm" style="margin-top:10px" onclick="ui.todayPtwAll=${showAll?"false":"true"};show('ws_today')">${showAll?"اعرض أقل":"اعرض كل تصاريحي ("+P.length+")"}</button>`:""}`
+       :`<div class="muted" style="padding:6px 0">لسه مفيش تصاريح باسمك — ابدأ من «أصدر تصريح» فوق.</div>`}
+    </div>`;
+
+    return hero+permitCard+peopleCard+refCard+ptwCard;
+  }
+  window.wsExecTodayHTML=wsExecTodayHTML;
+
+  /* ---------- تسجيل الصفحة ---------- */
+  WS_DEF.ws_today={ic:"🏗️",t:"اليوم",s:"",subs:[{k:"today",t:"اليوم",lvl:"*",html:wsExecTodayHTML}]};
+  VIEWS.ws_today={shell:()=>wsShellHTML("ws_today"),fill(){return wsFillBody("ws_today")}};
+  TAB_NAMES.ws_today="اليوم";
+
+  /* ---------- الصفحتين بس ---------- */
+  {const _p=window.wsPages;
+   window.wsPages=function(){
+     if(isExecPersona())return ["ws_today","ws_me"];
+     return _p.apply(this,arguments);
+   };}
+  {const _s=window.wsShellHTML;
+   window.wsShellHTML=function(k){
+     /* صفحة اليوم بترحب بنفسها — من غير ترويسة مكررة */
+     if(k==="ws_today")return `<div id="wsBody"></div>`;
+     return _s.apply(this,arguments);
+   };}
+
+  /* «حسابي» بدل «ملفي» لمساحة التنفيذ */
+  {const _o=WS_DEF.ws_me.t;
+   function fixMe(){if(isExecPersona()){WS_DEF.ws_me.t="حسابي";WS_DEF.ws_me.ic="👤";TAB_NAMES.ws_me="حسابي"}else{WS_DEF.ws_me.t=_o;TAB_NAMES.ws_me=_o}}
+   const _sh=window.show;window.show=function(){try{fixMe()}catch(e){}return _sh.apply(this,arguments)};
+   setTimeout(fixMe,1500);}
+})();
+
 </body></html>
 
 
