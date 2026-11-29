@@ -2262,7 +2262,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.192";
+const APP_VER="8.9.193";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -13921,16 +13921,55 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
 
   /* مين اللي يشوف المساحة دي */
   const EXEC_ROLES=["sup","eng","mgr","cm","exec"];
-  function isExecPersona(){
+  /* قرار الأدمن اليدوي بيغلب أي اكتشاف تلقائي */
+  function execWsMap(){try{return (S.settings&&S.settings.execWs)||{}}catch(e){return {}}}
+  function execAuto(pid){
     try{
-      if(can("sys.admin"))return false;
-      const r=myRole();
-      if(EXEC_ROLES.includes(r))return true;
-      const ar=String((ROLES_ALL()[r]||{}).ar||"");
-      return /تنفيذ/.test(ar);
+      const P=(S.profiles||[]).find(x=>x.id===pid);if(!P)return false;
+      if(P.role==="admin")return false;
+      if(EXEC_ROLES.includes(P.role))return true;
+      if(/تنفيذ/.test(String((ROLES_ALL()[P.role]||{}).ar||"")))return true;
+      const e=emp(P.emp_id);                     /* «مدير تنفيذ»، «مهندس تنفيذ»، «مشرف تنفيذ» */
+      return /تنفيذ/.test(String((e&&e.job)||""));
     }catch(e){return false}
   }
+  function execWsOn(pid){const m=execWsMap();if(m[pid]===true)return true;if(m[pid]===false)return false;return execAuto(pid)}
+  window.execWsOn=execWsOn;window.execAuto=execAuto;
+  function isExecPersona(){
+    try{const P=myProfile();return !!P&&P.role!=="admin"&&execWsOn(P.id)}catch(e){return false}
+  }
   window.isExecPersona=isExecPersona;
+
+  /* شاشة الأدمن: مين يشوف مساحة التنفيذ */
+  window.execWsSheet=function(){
+    if(!can("sys.admin")){toast("للأدمن بس");return}
+    const m=execWsMap();
+    const rows=(S.profiles||[]).filter(p=>p.role!=="admin").map(p=>{
+      const e=emp(p.emp_id),on=execWsOn(p.id),manual=m[p.id]===true||m[p.id]===false;
+      return `<div class="li"><div class="grow">
+          <div class="t">${esc(e?.name||p.username)}</div>
+          <div class="s">${esc(e?.job||"")}${e?.job?" · ":""}${esc((ROLES_ALL()[p.role]||{}).ar||p.role||"")}${manual?"":" · تلقائي"}</div>
+        </div>
+        <span class="pill ${on?"p-appr":"p-closed"}">${on?"صفحتين":"المساحة الكاملة"}</span>
+        <button class="btn ghost sm" onclick="execWsToggle('${p.id}')">${on?"رجّعه كامل":"خلّيه صفحتين"}</button></div>`;
+    }).join("");
+    openSheet("🏗️ مساحة التنفيذ — صفحتين",
+      `<p class="muted" style="margin-top:0;font-size:13px">اللي عليه «صفحتين» بيشوف <b>اليوم</b> و<b>حسابي</b> بس. المنظومة بتكتشف مهندسي ومشرفي ومديري التنفيذ لوحدها من الوظيفة أو الدور، وانت تقدر تغيّر أي حد بإيدك.</p>
+       <div class="list">${rows||'<div class="muted">مفيش مستخدمين.</div>'}</div>`,null,null);
+  };
+  window.execWsToggle=async function(pid){
+    const m={...execWsMap()},now=execWsOn(pid);
+    if(execAuto(pid)===!now)delete m[pid]; else m[pid]=!now;
+    const ok=await write(()=>upsert("settings","main",{execWs:m}),!now?"بقى صفحتين":"رجع كامل");
+    if(ok){try{S.settings.execWs=m}catch(e){}
+      const r=document.getElementById("overlayRoot");if(r)r.innerHTML="";setTimeout(execWsSheet,250)}
+  };
+
+  /* زرار الدخول من شاشة المستخدمين */
+  if(typeof usersCardHTML==="function"){const _u=usersCardHTML;
+    window.usersCardHTML=async function(){const h=await _u.apply(this,arguments);
+      return h.replace('<button class="btn primary" onclick="userForm()">+ مستخدم جديد</button>',
+        '<button class="btn" onclick="execWsSheet()">🏗️ مساحة التنفيذ</button><button class="btn primary" onclick="userForm()">+ مستخدم جديد</button>')};}
 
   const N=s=>{try{return normName(s||"")}catch(e){return String(s||"").trim()}};
 
