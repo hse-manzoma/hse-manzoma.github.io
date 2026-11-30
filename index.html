@@ -2267,7 +2267,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.207";
+const APP_VER="8.9.208";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -14227,7 +14227,7 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
     let faToday=0,faTotal=0;
     try{if(typeof faAll==="function"){const L=faAll(),t=today();faTotal=L.length;faToday=L.filter(r=>r.date===t).length}}catch(e){}
     const T=[];
-    if(myE)T.push({i:"att",c:"#22c55e",t:"سجل حضورك",d:"بصمة اليوم ومكان تواجدك",fn:"homeShowAttendancePrompt()"});
+    if(myE)T.push({i:"att",c:"#22c55e",t:"✔ أنا حاضر",d:"سجّل حضورك دلوقتي — بالوقت والموقع",fn:"homeConfirmAttendance(today())"});
     if(canFA)T.push({i:"fa",c:"#ef4444",t:"حالة إسعاف أولية",d:"إصابة بسيطة اتعالجت في الموقع",fn:"faForm()",n:faToday||""});
     if(ed("forms")){
       T.push({i:"haz",c:"#f59e0b",t:"ظرف أو تصرف غير آمن",d:"بلّغ عن خطر شوفته قبل ما يحصل حادث",fn:"recordForm('F-HSE-07-03')"});
