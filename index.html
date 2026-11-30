@@ -2267,7 +2267,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.199";
+const APP_VER="8.9.200";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -14128,6 +14128,40 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
      if(k==="ws_today")return `<div id="wsBody"></div>`;
      return _s.apply(this,arguments);
    };}
+
+  /* ============================================================
+     8.9.200 — زرار الحساب فوق يوري اسم المستخدم ووظيفته
+     بدل اسم الدخول (الكود أو الـ username)
+     ============================================================ */
+  function meBtnText(){
+    try{
+      const full=(typeof myEmpName==="function"?myEmpName():"")||"";
+      if(!full)return "";
+      const nm=full.split(/\s+/).filter(Boolean).slice(0,2).join(" ");
+      let job="";
+      try{const e=emp(myEmpId());job=String((e&&e.job)||"")}catch(e){}
+      job=job.replace(/\s*\([^)]*\)\s*/g," ").trim();      /* نشيل الشرح اللي بين قوسين */
+      if(job.length>22)job=job.slice(0,21).trim()+"…";
+      return "👤 "+nm+(job?" · "+job:"");
+    }catch(e){return ""}
+  }
+  function meBtnSync(){
+    const b=document.getElementById("meBtn");if(!b)return;
+    const t=meBtnText();if(!t||b.textContent===t)return;
+    b.textContent=t;
+    try{
+      const full=(typeof myEmpName==="function"?myEmpName():"")||"";
+      let job="";try{const e=emp(myEmpId());job=String((e&&e.job)||"")}catch(e){}
+      b.title=[full,job].filter(Boolean).join(" — ");
+    }catch(e){}
+    b.style.maxWidth="min(44vw,280px)";b.style.overflow="hidden";
+    b.style.textOverflow="ellipsis";b.style.whiteSpace="nowrap";
+  }
+  window.meBtnText=meBtnText;window.meBtnSync=meBtnSync;
+  if(typeof applyRole==="function"){const _ap=applyRole;
+    window.applyRole=function(){const r=_ap.apply(this,arguments);try{meBtnSync()}catch(e){}return r}}
+  setInterval(()=>{try{meBtnSync()}catch(e){}},4000);
+  setTimeout(()=>{try{meBtnSync()}catch(e){}},1200);
 
   /* ============================================================
      8.9.198 — توقيع المحاضرة يغني عن توقيع تاني على التصريح
