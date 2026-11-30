@@ -2267,7 +2267,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.198";
+const APP_VER="8.9.199";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -12526,7 +12526,25 @@ function ptwPanel(p,draft,miss,orig){
 /* الأزرار: زر رئيسي واحد (اللي مطلوب منك دلوقتي) + باقي الأوامر في «المزيد» */
 function ptwOrg(p,html){
   const t=document.createElement("template");t.innerHTML=html||"";
-  const bs=[...t.content.querySelectorAll("button")];if(!bs.length)return "";
+  const all=[...t.content.querySelectorAll("button")];if(!all.length)return "";
+  /* 8.9.199: الزرار اللي خلص دورها تختفي، وتتحوّل لشريط «خلص» صغير تحت */
+  const doneTxt=[];
+  const isDone=b=>{
+    const o=b.getAttribute("onclick")||"",tx=(b.textContent||"").trim();
+    if(b.disabled)return true;
+    if(/crewSignList\(/.test(o)){const C=p.crew||[];return C.length>0&&C.every(c=>c&&c.sig)}
+    if(/ptwLectureSign\(/.test(o))return /\(تم\)/.test(tx);
+    if(/paperSignForm\(/.test(o))return p.status==="closed"||p.status==="cancelled";
+    if(/printPermitBlank\(/.test(o))return p.status==="closed"||p.status==="cancelled";
+    return false;
+  };
+  const bs=all.filter(b=>{
+    if(!isDone(b))return true;
+    const tx=(b.textContent||"").replace(/[✔✍📥🖨📎👷✏️⏱☑🕘]/g,"").replace(/\s+/g," ").trim();
+    if(tx&&!/^توقيعي مثبت$/.test(tx))doneTxt.push(tx);
+    return false;
+  });
+  if(!bs.length&&!doneTxt.length)return "";
   const rank=b=>{const o=b.getAttribute("onclick")||"";if(b.disabled)return -1;
     if(/ptwQuick\(/.test(o))return 1;
     if(/signPermitStage\(.*'close'/.test(o))return 1;if(/signPermitStage\(.*'extension'/.test(o))return 2;
@@ -12538,8 +12556,9 @@ function ptwOrg(p,html){
   const keepPrim=prim.slice(1).filter(b=>!main.includes(b));
   const menu=[...keepPrim,...rest.filter(b=>!keepPrim.includes(b))];
   main.forEach(b=>b.classList.add("pp-main"));
-  /* 8.9.196: كل الزرار باينة على طول — مفيش قايمة «المزيد» بتخبّي حاجة */
-  return [...main,...menu].map(b=>b.outerHTML).join("")}
+  /* 8.9.196: كل الزرار الباقية باينة على طول — مفيش قايمة «المزيد» بتخبّي حاجة */
+  const done=doneTxt.length?`<span data-extra class="muted" style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:6px 10px;border:1px dashed var(--line);border-radius:999px;opacity:.75">✔ خلص: ${doneTxt.join(" · ")}</span>`:"";
+  return [...main,...menu].map(b=>b.outerHTML).join("")+done}
 document.addEventListener("toggle",e=>{const d=e.target;if(!d||!d.classList||!d.classList.contains("pvmore")||!d.open)return;
   const m=d.querySelector(".pvmenu"),r=d.getBoundingClientRect(),w=Math.min(300,innerWidth-16);
   m.style.width=w+"px";m.style.top=(r.bottom+6)+"px";m.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+"px"},true);
