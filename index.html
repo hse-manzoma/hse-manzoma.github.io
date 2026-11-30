@@ -2267,7 +2267,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.203";
+const APP_VER="8.9.204";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -14048,18 +14048,21 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
     </div>`;
 
     /* ===== 2) شريط الأرقام — نظرة واحدة ===== */
-    const F=["all","live","late","sign","ref"].includes(ui.todayF)?ui.todayF:"all";
+    const F=["all","live","late","sign","pend","closed","ref"].includes(ui.todayF)?ui.todayF:"all";
     const kpi=(k,ic,num,t,warn)=>`<button type="button" class="card tile${warn&&num?" alert":""}" aria-pressed="${F===k}"
         onclick="todayFilter('${k}')" title="${F===k?"دوس تاني عشان تشيل الفلتر":"دوس عشان تفلتر"}"
         style="text-align:center;padding:10px 6px;margin:0;cursor:pointer;${F===k?"outline:2px solid var(--accent);outline-offset:-2px":""}">
         <div style="font-size:20px;font-weight:900;line-height:1.1">${num}</div>
         <div class="muted" style="font-size:11.5px;margin-top:2px">${ic} ${t}</div></button>`;
-    const strip=`<div class="grid g4" style="gap:8px;margin-bottom:6px">
+    const closedP=P.filter(p=>p.status==="closed");
+    const strip=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:8px;margin-bottom:6px">
       ${kpi("live","🟢",live.length,"تصاريح شغّالة",false)}
       ${kpi("late","⏰",late.length,"متأخر عن الإغلاق",true)}
       ${kpi("sign","✍",mine.length,"مستني توقيعك",true)}
       ${kpi("ref","⚠️",R.length,"محال إليك",true)}
-    </div>${F!=="all"?`<div style="margin:0 0 12px"><button type="button" class="chipbtn" onclick="todayFilter('all')">✕ شيل الفلتر (${({live:"التصاريح الشغّالة",late:"المتأخر عن الإغلاق",sign:"المستني توقيعك",ref:"المحال إليك"})[F]})</button></div>`:`<div style="margin-bottom:12px"></div>`}`;
+      ${kpi("pend","⏳",pend.length,"مستنية اعتماد",false)}
+      ${kpi("closed","✅",closedP.length,"مغلقة",false)}
+    </div>${F!=="all"?`<div style="margin:0 0 12px"><button type="button" class="chipbtn" onclick="todayFilter('all')">✕ شيل الفلتر — ${({live:"التصاريح الشغّالة",late:"المتأخر عن الإغلاق",sign:"المستني توقيعك",ref:"المحال إليك",pend:"المستنية اعتماد",closed:"المغلقة"})[F]}</button></div>`:`<div style="margin-bottom:12px"></div>`}`;
 
     /* ===== 3) المطلوب منك دلوقتي — كل حاجة عايزة تصرّف في مكان واحد ===== */
     const row=(badge,cls,t1,t2,btns)=>`<div class="li">
@@ -14079,7 +14082,7 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
         H(a.title||""),
         `${H(a.kind||"")}${a.place?" · "+H(a.place):""}${a.due?" · الموعد "+fmtDate(a.due):""}`,
         `<button type="button" class="btn ghost sm" onclick="actionForm('${H(a.id)}')">افتح</button>`)}))
-    ].filter(x=>F==="all"||F==="live"||x.f===F).sort((x,y)=>x.u-y.u);
+    ].filter(x=>["late","sign","ref"].includes(F)?x.f===F:true).sort((x,y)=>x.u-y.u);
     const TSHOW=ui.todayTodoAll?todo.length:6;
     const todoCard=todo.length?`<div class="card" id="todayTodo" style="border-inline-start:5px solid ${late.length||R.some(a=>a.late)?"var(--bad)":"var(--accent)"}">
       <h3 style="margin:0 0 2px">🎯 المطلوب منك دلوقتي <span class="pill ${late.length?"p-canc":"p-open"}">${todo.length}</span></h3>
@@ -14110,15 +14113,11 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
                sign:["مستني توقيعك",p=>mine.includes(p)],
                pend:["مستنية اعتماد",p=>p.status==="requested"||p.status==="supok"],
                closed:["مغلقة",p=>p.status==="closed"]};
-    const fk=(F!=="all"&&F!=="ref"&&FLT[F])?F:(FLT[ui.todayPtwF]?ui.todayPtwF:"all");
+    const fk=(F!=="ref"&&FLT[F])?F:"all";
     const FL=P.filter(p=>FLT[fk][1](p));
     const PL=ui.todayPtwAll?FL.slice(0,150):FL.slice(0,8);
-    const chips=Object.entries(FLT).map(([k,v])=>{const c=P.filter(p=>v[1](p)).length;
-      return `<button type="button" class="chipbtn" aria-pressed="${k===fk}"
-        onclick="ui.todayPtwF='${k}';ui.todayPtwAll=false;show('ws_today')">${v[0]}${c?` (${c})`:""}</button>`}).join("");
     const ptwCard=`<div class="card" id="todayPtw">
-      <h3 style="margin:0 0 8px">🗂 تصاريحي <span class="pill p-open">${P.length}</span></h3>
-      <div class="chips" style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px">${chips}</div>
+      <h3 style="margin:0 0 8px">🗂 تصاريحي ${fk==="all"?`<span class="pill p-open">${P.length}</span>`:`<span class="pill p-open">${FLT[fk][0]} · ${FL.length}</span>`}</h3>
       ${PL.length?`<div class="list">${PL.map(p=>`
         <button type="button" class="li" onclick="printPermit('${H(p.id)}')"
           style="width:100%;text-align:right;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;cursor:pointer">
