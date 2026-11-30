@@ -2262,7 +2262,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.196";
+const APP_VER="8.9.197";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -3697,7 +3697,7 @@ VIEWS.settings = {
     const dis=canDelete?"":"disabled";
     $("setBody").innerHTML=`${!canDelete?`<div class="banner">الإعدادات بيعدّلها صاحب المنظومة أو الـ Editor بس.</div>`:""}
     <form id="setForm" class="grid g2">
-      <div class="card"><h3>المشروع</h3>${f("اسم المشروع / الموقع","project",{value:s.project||"",attrs:dis})}<div style="margin-top:10px">${f("لينك المنظومة (اللي بيتبعت للمستخدمين)","appUrl",{value:s.webUrl||APP_URL_DEFAULT,attrs:dis+' dir="ltr"'})}</div></div>
+      <div class="card"><h3>المشروع</h3>${f("اسم المشروع / الموقع","project",{value:s.project||"",attrs:dis})}<div style="margin-top:10px">${f("رقم المشروع","projectNo",{value:s.projectNo||"",attrs:dis+' placeholder="زي ما هو في العقد — بيتطبع في النماذج"'})}</div><div style="margin-top:10px">${f("لينك المنظومة (اللي بيتبعت للمستخدمين)","appUrl",{value:s.webUrl||APP_URL_DEFAULT,attrs:dis+' dir="ltr"'})}</div></div>
       <div class="card"><h3>بداية ترقيم التصاريح</h3><p class="muted" style="margin-top:0;font-size:13px">الرقم الجاي لكل نوع، عشان الترقيم يكمّل من الإكسيل القديم. لو فيه تصاريح بأرقام أكبر، الرقم بيكمّل بعدها لوحده.</p>
         <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">${Object.entries(PTW_TYPES).map(([k,v])=>f(v.ar+` (${k})`,"ser_"+k,{type:"number",value:s.serials?.[k]||1,attrs:'min="1" '+dis})).join("")}</div></div>
       <div class="card"><h3>أهداف KPI الشهرية لكل موظف سلامة</h3><div class="grid" style="gap:10px">${KPIS.map(k=>f(k.ar,"tg_"+k.k,{type:"number",value:T[k.k],attrs:'min="0" '+dis})).join("")}</div></div>
@@ -3716,7 +3716,7 @@ VIEWS.settings = {
     $("setForm").onsubmit=async e=>{
       e.preventDefault();const fd=Object.fromEntries(new FormData(e.target).entries());
       const serials={},targets={};for(const k of Object.keys(PTW_TYPES))serials[k]=num(fd["ser_"+k])||1;for(const k of KPIS)targets[k.k]=num(fd["tg_"+k.k]);
-      await write(()=>db.doc("settings/main").set({...S.settings,project:(fd.project||"").trim(),webUrl:(fd.appUrl||"").trim()||APP_URL_DEFAULT,serials,targets,updatedAt:Date.now()}),"اتحفظت الإعدادات");
+      await write(()=>db.doc("settings/main").set({...S.settings,project:(fd.project||"").trim(),projectNo:(fd.projectNo||"").trim(),webUrl:(fd.appUrl||"").trim()||APP_URL_DEFAULT,serials,targets,updatedAt:Date.now()}),"اتحفظت الإعدادات");
     };
   }
 };
@@ -5992,6 +5992,9 @@ function mrForm(id,preset){
     ${f("نوع الطلب","kind",{value:r.kind,opts:Object.entries(MR_KIND)})}${f("التاريخ","date",{type:"date",value:r.date||today()})}
     ${f("نوع التوريدات","supplyType",{value:r.supplyType||"cons",opts:MR_SUPPLY})}${f("تاريخ التوريد المطلوب","needDate",{type:"date",value:r.needDate||""})}
     ${f("الموقع / مكان الاستخدام","site",{value:r.site||"",attrs:'placeholder="مثلاً: عمارة 7 / فريق السقالات"'})}${f("الأولوية","urgent",{value:r.urgent?"1":"0",opts:[["0","عادي"],["1","عاجل"]]})}
+    ${f("رقم المشروع","projectNo",{value:r.projectNo!==undefined?r.projectNo:(S.settings.projectNo||""),attrs:'placeholder="بيتطبع في رأس النموذج"'})}
+    ${f("رصيد المخزون الرئيسي في الطباعة","showBal",{value:r.showBal===false?"0":"1",opts:[["1","يتطبع"],["0","يتساب فاضي"]]})}
+    ${f("خانة «مخازن الجهة الطالبة»","storeSign",{value:r.storeSign?"1":"0",opts:[["0","تتساب فاضية للتوقيع باليد"],["1","اسمي وتوقيعي"]]})}
     <div class="full"><label style="font-size:12.5px;font-weight:600;color:var(--muted)">الأصناف المطلوبة</label><div style="overflow-x:auto"><table class="ed"><thead><tr><th>الصنف</th><th>الكمية</th><th>الوحدة</th><th>المواصفات</th><th></th></tr></thead><tbody id="mrLines">${lines.map(lineHTML).join("")}</tbody></table></div><button type="button" class="btn sm" id="mrAdd" style="margin-top:6px">+ صنف</button> <small class="muted" id="mrBal"></small></div>
     ${f("السبب / ملاحظات","note",{type:"textarea",value:r.note||"",full:true})}</div>${itemDatalist()}`,
   async(fd,form)=>{
@@ -5999,7 +6002,8 @@ function mrForm(id,preset){
     if(!L.length)return "اكتب صنف واحد على الأقل";
     const sn=parseInt(String(fd.serial||"").replace(/\D/g,""),10);if(!sn||sn<1)return "اكتب رقم الطلب (أرقام فقط)";
     if(S.matreq.some(x=>x.id!==id&&num(x.serial)===sn))return `الرقم MR-${sn} مستخدم في طلب تاني، اختار رقم مختلف`;
-    const data={serial:sn,kind:fd.kind,supplyType:fd.supplyType||"cons",needDate:fd.needDate||"",date:fd.date||today(),site:(fd.site||"").trim(),urgent:fd.urgent==="1",note:(fd.note||"").trim(),lines:L,updatedAt:Date.now()};
+    const data={serial:sn,kind:fd.kind,supplyType:fd.supplyType||"cons",needDate:fd.needDate||"",date:fd.date||today(),site:(fd.site||"").trim(),urgent:fd.urgent==="1",note:(fd.note||"").trim(),lines:L,
+      projectNo:(fd.projectNo||"").trim(),showBal:fd.showBal!=="0",storeSign:fd.storeSign==="1",updatedAt:Date.now()};
     if(id){const ok=await write(()=>upsert("matreq",id,data),"اتحفظ");return ok?null:"الحفظ فشل"}
     Object.assign(data,{status:"new",reqName:myEmpName(),reqEmpId:myEmpId()||"",createdBy:ME.id,createdAt:Date.now()});
     const ok=await write(()=>db.collection("matreq").add(data),`اتبعت الطلب MR-${data.serial}`);
@@ -6032,20 +6036,22 @@ async function mrView(id){const r=S.matreq.find(x=>x.id===id);if(!r)return;await
   const rowY=[532,589,645,702,758,815,872,929,985,1042,1098,1155,1211];
   let o="";
   /* رأس النموذج */
-  o+=T(1622,88,1957,146,"<b>MR-"+r.serial+"</b>",11)+T(1622,146,1957,203,esc(S.settings.project||E.siteName||""),9)+T(1622,203,1957,259,esc(S.settings.projectNo||""),9)+T(1622,259,1957,316,fmtDate(r.date),9);
+  o+=T(1622,88,1957,146,"<b>MR-"+r.serial+"</b>",11)+T(1622,146,1957,203,esc(S.settings.project||E.siteName||""),9)+T(1622,203,1957,259,esc(r.projectNo||S.settings.projectNo||""),9)+T(1622,259,1957,316,fmtDate(r.date),9);
   const TK={raw:[658.06,117.5],svc:[537.43,117.5],cons:[430.01,117.5],adm:[303.77,117.5]}[r.supplyType||"cons"];if(TK)o+=tick(TK[0],TK[1]);
   o+=T(145,316,361,373,esc(S.settings.deptCode||""),9);
   /* بنود الجدول */
   rows.forEach((l,i)=>{const y0=rowY[i],y1=rowY[i+1];
-    o+=T(1957,y0,2095,y1,esc(l.code||""),8)+T(1745,y0,1957,y1,esc(l.name||""),fit(l.name))+T(1367,y0,1745,y1,esc(l.spec||""),fit(l.spec))+T(1250,y0,1367,y1,esc(l.unit||""),8.5)+T(934,y0,1072,y1,String(num(l.qty)),10)+T(737,y0,934,y1,String(bal(l)),9)+T(500,y0,737,y1,r.needDate?fmtDate(r.needDate):"",8.5)+T(343,y0,500,y1,esc(S.settings.deptName||""),6.8);});
+    o+=T(1957,y0,2095,y1,esc(l.code||""),8)+T(1745,y0,1957,y1,esc(l.name||""),fit(l.name))+T(1367,y0,1745,y1,esc(l.spec||""),fit(l.spec))+T(1250,y0,1367,y1,esc(l.unit||""),8.5)+T(934,y0,1072,y1,String(num(l.qty)),10)+T(737,y0,934,y1,r.showBal===false?"":String(bal(l)),9)+T(500,y0,737,y1,r.needDate?fmtDate(r.needDate):"",8.5)+T(343,y0,500,y1,esc(S.settings.deptName||""),6.8);});
   /* الملاحظات (الجملة المطبوعة في النموذج تفضل زي ما هي) */
   const noteTxt=[r.note?esc(r.note):"",st==="rejected"?"مرفوض: "+esc(r.rejNote||""):"",st==="issued"?"اتصرف "+fmtDate(r.issuedAt||"")+(r.issueRef?" — مستند "+esc(r.issueRef):""):""].filter(Boolean).join(" — ");
   if(noteTxt)o+=T(150,1215,1400,1265,noteTxt,8,"flex-start");
   /* الأسماء والتوقيعات والتواريخ: الإدارة الطالبة | مخازن الجهة الطالبة | السلامة */
   const sgR=await personSig(r,r.reqName),sgS=await personSig(r,r.issuedBy);
   const COL=[[1595,1957],[1232,1595],[870,1232]];
-  const nm=[r.reqName||"",r.issuedBy||"",apOn?(r.approved?.name||r.apName||""):""],sg=[sgR,sgS,sig];
-  const ap=apOn&&r.apAt?new Date(r.apAt).toISOString().slice(0,10):"";const dts=[r.date,r.issuedAt||"",ap];
+  /* 8.9.197: خانة «مخازن الجهة الطالبة» بتتساب فاضية إلا لو اتطلب غير كده */
+  const stOn=r.storeSign===true;
+  const nm=[r.reqName||"",stOn?(r.issuedBy||""):"",apOn?(r.approved?.name||r.apName||""):""],sg=[sgR,stOn?sgS:"",sig];
+  const ap=apOn&&r.apAt?new Date(r.apAt).toISOString().slice(0,10):"";const dts=[r.date,stOn?(r.issuedAt||""):"",ap];
   COL.forEach((c,i)=>{o+=T(c[0],1325,c[1],1382,esc(nm[i]),9)+T(c[0],1382,c[1],1438,sg[i]||"",9);});
   const SL=[[648.55,625.15,574.5,704.5],[519.67,496.27,444,574],[387.53,367.49,313,444]];  /* مواضع الشرطات المطبوعة في صف التاريخ */
   SL.forEach((c,i)=>{const p=dp(dts[i]);if(!p)return;const y0=517.7/K,y1=538.2/K;
