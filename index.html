@@ -2267,7 +2267,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.205";
+const APP_VER="8.9.206";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -14093,6 +14093,20 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
         <div class="s">${H((PTW_TYPES[p.type]||{}).ar||"")} · ${fmtDate(p.date)}${late.includes(p)?' · <b style="color:var(--bad)">⏰ متأخر</b>':""}</div></div>
         ${statusPill(p.status)}</button>`;
 
+    /* ===== ابدأ شغلك ===== */
+    const act=[
+      `<button type="button" class="btn primary" onclick="ptwForm()">+ أصدر تصريح عمل</button>`,
+      al.includes("forms")?`<button type="button" class="btn" onclick="recordForm('F-HSE-07-03')">👀 بلّغ عن وضع غير آمن</button>`:"",
+      al.includes("manpower")?`<button type="button" class="btn ghost" onclick="show('manpower')">👷 القوى العاملة</button>`:"",
+      al.includes("contractors")?`<button type="button" class="btn ghost" onclick="show('contractors')">🏢 المقاولون</button>`:""
+    ].filter(Boolean).join("");
+    const actCard=`<div class="card">
+      <h3 style="margin:0 0 2px">🚀 ابدأ شغلك</h3>
+      <p class="muted" style="font-size:12.5px;margin:0 0 10px">قبل ما تبدأ: حدّد <b>مشرفك</b> و<b>عمالتك</b> و<b>مسؤول سلامة موقع العمل</b>، وقيّم <b>مخاطر الأعمال</b>.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${act}</div>
+      ${pend.length?`<div class="muted" style="font-size:12.5px;margin-top:10px">⏳ عندك <b>${pend.length}</b> طلب مستني اعتماد.</div>`:""}
+    </div>`;
+
     const VIEW={
       todo:["🎯 المطلوب منك دلوقتي","مرتّب بالأهم: المتأخر الأول، بعده اللي مستني توقيعك.",
             [...late.map(p=>({u:0,h:lateRow(p)})),...mine.map(p=>({u:1,h:signRow(p)})),
@@ -14129,7 +14143,19 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
   };
 
   /* ---------- تسجيل الصفحة ---------- */
-  WS_DEF.ws_today={ic:"🏗️",t:"اليوم",s:"",subs:[{k:"today",t:"اليوم",lvl:"*",html:wsExecTodayHTML}]};
+  /* لو حصل أي خطأ في بناء الصفحة، نوري رسالة بدل شاشة فاضية */
+  function wsExecTodaySafe(){
+    try{return wsExecTodayHTML()}
+    catch(e){console.error("ws_today",e);
+      return `<div class="card"><h3 style="margin:0 0 6px">⚠️ الصفحة مقدرتش تتحمّل</h3>
+        <p class="muted" style="font-size:13px;margin:0 0 10px">حصل خطأ وإحنا بنجهّز الصفحة. بياناتك كلها سليمة.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn primary" onclick="ptwForm()">+ أصدر تصريح عمل</button>
+          <button type="button" class="btn" onclick="show('ws_me')">👤 حسابي</button>
+          <button type="button" class="btn ghost" onclick="location.reload()">↻ أعد التحميل</button></div>
+        <pre class="muted" style="font-size:11px;white-space:pre-wrap;margin-top:10px">${esc(String(e&&e.message||e))}</pre></div>`}
+  }
+  WS_DEF.ws_today={ic:"🏗️",t:"اليوم",s:"",subs:[{k:"today",t:"اليوم",lvl:"*",html:wsExecTodaySafe}]};
   VIEWS.ws_today={shell:()=>wsShellHTML("ws_today"),fill(){return wsFillBody("ws_today")}};
   TAB_NAMES.ws_today="اليوم";
 
