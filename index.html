@@ -2267,7 +2267,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.204";
+const APP_VER="8.9.205";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -14048,97 +14048,84 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
     </div>`;
 
     /* ===== 2) شريط الأرقام — نظرة واحدة ===== */
-    const F=["all","live","late","sign","pend","closed","ref"].includes(ui.todayF)?ui.todayF:"all";
-    const kpi=(k,ic,num,t,warn)=>`<button type="button" class="card tile${warn&&num?" alert":""}" aria-pressed="${F===k}"
-        onclick="todayFilter('${k}')" title="${F===k?"دوس تاني عشان تشيل الفلتر":"دوس عشان تفلتر"}"
-        style="text-align:center;padding:10px 6px;margin:0;cursor:pointer;${F===k?"outline:2px solid var(--accent);outline-offset:-2px":""}">
-        <div style="font-size:20px;font-weight:900;line-height:1.1">${num}</div>
-        <div class="muted" style="font-size:11.5px;margin-top:2px">${ic} ${t}</div></button>`;
+    const F=["todo","all","live","late","sign","pend","closed","ref"].includes(ui.todayF)?ui.todayF:"todo";
     const closedP=P.filter(p=>p.status==="closed");
-    const strip=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:8px;margin-bottom:6px">
-      ${kpi("live","🟢",live.length,"تصاريح شغّالة",false)}
+
+    /* ===== المربعات = الفلتر الوحيد للصفحة ===== */
+    const kpi=(k,ic,num,t,warn)=>`<button type="button" class="card tile${warn&&num?" alert":""}" aria-pressed="${F===k}"
+        onclick="todayFilter('${k}')"
+        style="text-align:center;padding:9px 4px;margin:0;cursor:pointer;${F===k?"outline:2px solid var(--accent);outline-offset:-2px":""}">
+        <div style="font-size:19px;font-weight:900;line-height:1.1">${num}</div>
+        <div class="muted" style="font-size:11px;margin-top:2px">${ic} ${t}</div></button>`;
+    const todoN=late.length+mine.length+R.length;
+    const strip=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px;margin-bottom:14px">
+      ${kpi("todo","🎯",todoN,"المطلوب منك",todoN>0)}
       ${kpi("late","⏰",late.length,"متأخر عن الإغلاق",true)}
       ${kpi("sign","✍",mine.length,"مستني توقيعك",true)}
       ${kpi("ref","⚠️",R.length,"محال إليك",true)}
+      ${kpi("live","🟢",live.length,"شغّالة",false)}
       ${kpi("pend","⏳",pend.length,"مستنية اعتماد",false)}
       ${kpi("closed","✅",closedP.length,"مغلقة",false)}
-    </div>${F!=="all"?`<div style="margin:0 0 12px"><button type="button" class="chipbtn" onclick="todayFilter('all')">✕ شيل الفلتر — ${({live:"التصاريح الشغّالة",late:"المتأخر عن الإغلاق",sign:"المستني توقيعك",ref:"المحال إليك",pend:"المستنية اعتماد",closed:"المغلقة"})[F]}</button></div>`:`<div style="margin-bottom:12px"></div>`}`;
+      ${kpi("all","🗂",P.length,"كل تصاريحي",false)}
+    </div>`;
 
-    /* ===== 3) المطلوب منك دلوقتي — كل حاجة عايزة تصرّف في مكان واحد ===== */
+    /* ===== النتيجة: قايمة واحدة بتتغيّر حسب المربع ===== */
     const row=(badge,cls,t1,t2,btns)=>`<div class="li">
         <span class="pill ${cls}" style="min-width:74px;justify-content:center">${badge}</span>
         <div class="grow"><div class="t">${t1}</div><div class="s">${t2}</div></div>${btns}</div>`;
-    const todo=[
-      ...late.map(p=>({u:0,f:"late",h:row("⏰ متأخر","p-canc",
+    const lateRow=p=>row("⏰ متأخر","p-canc",
         `${H(p.number||"")} · ${H(p.location||p.desc||"—")}`,
         `كان المفروض يتقفل ${fmtDate(ptwEnd(p))}`,
         `<button type="button" class="btn ghost sm" onclick="printPermit('${H(p.id)}')">عرض</button>
-         <button type="button" class="btn sm danger" onclick="ptwClose('${H(p.id)}')">اقفله</button>`)})),
-      ...mine.map(p=>({u:1,f:"sign",h:row("✍ توقيعك","p-open",
+         <button type="button" class="btn sm danger" onclick="ptwClose('${H(p.id)}')">اقفله</button>`);
+    const signRow=p=>row("✍ توقيعك","p-open",
         `${H(p.number||"")} · ${H(p.location||p.desc||"—")}`,
         `${H((PTW_TYPES[p.type]||{}).ar||"")} · ${fmtDate(p.startDate||p.date)}`,
-        `<button type="button" class="btn sm primary" onclick="printPermit('${H(p.id)}')">افتح ووقّع</button>`)})),
-      ...R.map(a=>({u:a.late?0:2,f:"ref",h:row(a.late?"⚠️ متأخر":"⚠️ محال","p-"+(a.late?"canc":"open"),
+        `<button type="button" class="btn sm primary" onclick="printPermit('${H(p.id)}')">افتح ووقّع</button>`);
+    const refRow=a=>row(a.late?"⚠️ متأخر":"⚠️ محال","p-"+(a.late?"canc":"open"),
         H(a.title||""),
         `${H(a.kind||"")}${a.place?" · "+H(a.place):""}${a.due?" · الموعد "+fmtDate(a.due):""}`,
-        `<button type="button" class="btn ghost sm" onclick="actionForm('${H(a.id)}')">افتح</button>`)}))
-    ].filter(x=>["late","sign","ref"].includes(F)?x.f===F:true).sort((x,y)=>x.u-y.u);
-    const TSHOW=ui.todayTodoAll?todo.length:6;
-    const todoCard=todo.length?`<div class="card" id="todayTodo" style="border-inline-start:5px solid ${late.length||R.some(a=>a.late)?"var(--bad)":"var(--accent)"}">
-      <h3 style="margin:0 0 2px">🎯 المطلوب منك دلوقتي <span class="pill ${late.length?"p-canc":"p-open"}">${todo.length}</span></h3>
-      <p class="muted" style="font-size:12.5px;margin:0 0 10px">مرتّب بالأهم: المتأخر الأول، بعده اللي مستني توقيعك.</p>
-      <div class="list">${todo.slice(0,TSHOW).map(x=>x.h).join("")}</div>
-      ${todo.length>6?`<button type="button" class="btn ghost sm" style="margin-top:10px"
-        onclick="ui.todayTodoAll=${ui.todayTodoAll?"false":"true"};show('ws_today')">${ui.todayTodoAll?"اعرض أقل":"اعرض الكل ("+todo.length+")"}</button>`:""}
-    </div>`:`<div class="card" style="border-inline-start:5px solid var(--ok,var(--accent))">
-      <h3 style="margin:0 0 2px">✅ مفيش حاجة متأخرة عليك</h3>
-      <p class="muted" style="font-size:13px;margin:0">كل تصاريحك وإجراءاتك في ميعادها. ابدأ شغل النهاردة من تحت.</p></div>`;
+        `<button type="button" class="btn ghost sm" onclick="actionForm('${H(a.id)}')">افتح</button>`);
+    const plainRow=p=>`<button type="button" class="li" onclick="printPermit('${H(p.id)}')"
+        style="width:100%;text-align:right;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;cursor:pointer">
+        <span class="num">${H(p.number||"—")}</span>
+        <div class="grow"><div class="t">${H(p.location||p.desc||"—")}</div>
+        <div class="s">${H((PTW_TYPES[p.type]||{}).ar||"")} · ${fmtDate(p.date)}${late.includes(p)?' · <b style="color:var(--bad)">⏰ متأخر</b>':""}</div></div>
+        ${statusPill(p.status)}</button>`;
 
-    /* ===== 4) ابدأ شغلك — كل الأزرار في صف واحد ===== */
-    const act=[
-      `<button type="button" class="btn primary" onclick="ptwForm()">+ أصدر تصريح عمل</button>`,
-      al.includes("forms")?`<button type="button" class="btn" onclick="recordForm('F-HSE-07-03')">👀 بلّغ عن وضع غير آمن</button>`:"",
-      al.includes("manpower")?`<button type="button" class="btn ghost" onclick="show('manpower')">👷 القوى العاملة</button>`:"",
-      al.includes("contractors")?`<button type="button" class="btn ghost" onclick="show('contractors')">🏢 المقاولون</button>`:""
-    ].filter(Boolean).join("");
-    const actCard=`<div class="card">
-      <h3 style="margin:0 0 2px">🚀 ابدأ شغلك</h3>
-      <p class="muted" style="font-size:12.5px;margin:0 0 10px">قبل ما تبدأ: حدّد <b>مشرفك</b> و<b>عمالتك</b> و<b>مسؤول سلامة موقع العمل</b>، وقيّم <b>مخاطر الأعمال</b>.</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">${act}</div>
-      ${pend.length?`<div class="muted" style="font-size:12.5px;margin-top:10px">⏳ عندك <b>${pend.length}</b> طلب مستني اعتماد.</div>`:""}
+    const VIEW={
+      todo:["🎯 المطلوب منك دلوقتي","مرتّب بالأهم: المتأخر الأول، بعده اللي مستني توقيعك.",
+            [...late.map(p=>({u:0,h:lateRow(p)})),...mine.map(p=>({u:1,h:signRow(p)})),
+             ...R.map(a=>({u:a.late?0:2,h:refRow(a)}))].sort((x,y)=>x.u-y.u).map(x=>x.h),
+            todoN?"":"✅ مفيش حاجة متأخرة عليك — كل تصاريحك وإجراءاتك في ميعادها."],
+      late:["⏰ متأخر عن ميعاد الإغلاق","عدّى موعد انتهاؤها وهي لسه مفتوحة. اقفلها أو مدّدها.",
+            late.map(lateRow),"مفيش تصاريح متأخرة ✔"],
+      sign:["✍ مستني توقيعك","وقّع عليها عشان الشغل يمشي.",mine.map(signRow),"مفيش حاجة مستنية توقيعك ✔"],
+      ref :["⚠️ محال إليك للحل","الأوضاع والتصرفات غير الآمنة والمخالفات اللي اتحالت عليك.",
+            R.map(refRow),"مفيش حاجة محالة عليك ✔"],
+      live:["🟢 التصاريح الشغّالة","المفتوحة والمعتمدة دلوقتي.",live.map(plainRow),"مفيش تصاريح شغّالة."],
+      pend:["⏳ مستنية اعتماد","طلبات لسه ما اتعتمدتش.",pend.map(plainRow),"مفيش طلبات مستنية."],
+      closed:["✅ التصاريح المغلقة","اللي خلصت واتقفلت.",closedP.map(plainRow),"مفيش تصاريح مغلقة."],
+      all :["🗂 كل تصاريحي","من الأحدث للأقدم.",P.map(plainRow),"لسه مفيش تصاريح باسمك."]
+    };
+    const V=VIEW[F]||VIEW.todo,items=V[2];
+    const LIM=ui.todayAll?400:8;
+    const resCard=`<div class="card" id="todayRes" style="border-inline-start:5px solid ${F==="late"||(F==="todo"&&late.length)?"var(--bad)":"var(--accent)"}">
+      <h3 style="margin:0 0 2px">${V[0]}${items.length?` <span class="pill ${F==="late"?"p-canc":"p-open"}">${items.length}</span>`:""}</h3>
+      <p class="muted" style="font-size:12.5px;margin:0 0 10px">${V[1]}</p>
+      ${items.length?`<div class="list">${items.slice(0,LIM).join("")}</div>
+        ${items.length>8?`<button type="button" class="btn ghost sm" style="margin-top:10px"
+          onclick="ui.todayAll=${ui.todayAll?"false":"true"};show('ws_today')">${ui.todayAll?"اعرض أقل":"اعرض الكل ("+items.length+")"}</button>`:""}`
+       :`<div class="muted" style="padding:4px 0">${V[3]}</div>`}
     </div>`;
 
-    /* ===== 5) تصاريحي — بفلاتر بدل قايمة طويلة ===== */
-    const FLT={all:["الكل",()=>true],live:["شغّالة",isLive],late:["متأخرة",p=>late.includes(p)],
-               sign:["مستني توقيعك",p=>mine.includes(p)],
-               pend:["مستنية اعتماد",p=>p.status==="requested"||p.status==="supok"],
-               closed:["مغلقة",p=>p.status==="closed"]};
-    const fk=(F!=="ref"&&FLT[F])?F:"all";
-    const FL=P.filter(p=>FLT[fk][1](p));
-    const PL=ui.todayPtwAll?FL.slice(0,150):FL.slice(0,8);
-    const ptwCard=`<div class="card" id="todayPtw">
-      <h3 style="margin:0 0 8px">🗂 تصاريحي ${fk==="all"?`<span class="pill p-open">${P.length}</span>`:`<span class="pill p-open">${FLT[fk][0]} · ${FL.length}</span>`}</h3>
-      ${PL.length?`<div class="list">${PL.map(p=>`
-        <button type="button" class="li" onclick="printPermit('${H(p.id)}')"
-          style="width:100%;text-align:right;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;cursor:pointer">
-          <span class="num">${H(p.number||"—")}</span>
-          <div class="grow"><div class="t">${H(p.location||p.desc||"—")}</div>
-          <div class="s">${H((PTW_TYPES[p.type]||{}).ar||"")} · ${fmtDate(p.date)}${late.includes(p)?' · <b style="color:var(--bad)">⏰ متأخر</b>':""}</div></div>
-          ${statusPill(p.status)}</button>`).join("")}</div>
-        ${FL.length>PL.length||(ui.todayPtwAll&&FL.length>8)?`<button type="button" class="btn ghost sm" style="margin-top:10px"
-          onclick="ui.todayPtwAll=${ui.todayPtwAll?"false":"true"};show('ws_today')">${ui.todayPtwAll?"اعرض أقل":"اعرض الكل ("+FL.length+")"}</button>`:""}`
-       :`<div class="muted" style="padding:6px 0">مفيش تصاريح في الفلتر ده.</div>`}
-    </div>`;
-
-    return hero+actCard+strip+todoCard+ptwCard;
+    return hero+actCard+strip+resCard;
   }
   window.wsExecTodayHTML=wsExecTodayHTML;
   window.todayFilter=function(k){
-    ui.todayF=(ui.todayF===k||k==="all")?"all":k;
-    ui.todayPtwAll=false;ui.todayTodoAll=false;
+    ui.todayF=(ui.todayF===k)?"todo":k;
+    ui.todayAll=false;
     show("ws_today");
-    setTimeout(()=>{const t=document.getElementById(ui.todayF==="ref"?"todayTodo":"todayPtw");
-      if(t)t.scrollIntoView({behavior:"smooth",block:"start"})},220);
   };
 
   /* ---------- تسجيل الصفحة ---------- */
