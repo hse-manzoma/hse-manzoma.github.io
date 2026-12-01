@@ -2298,7 +2298,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.218";
+const APP_VER="8.9.219";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -6614,7 +6614,8 @@ function homeRequestAttendance(uid,date){if(tabLevel("team")==="view"){toast("ط
 async function selfAttWrite(d,eid,recs){
   const rpc=window.SBA&&window.SBA.rpc;
   if(rpc){try{const {error}=await rpc("self_confirm_attendance",{p_date:d,p_emp:eid,p_rec:recs[eid]});if(!error)return;
-    if(!/function|does not exist|schema cache|PGRST202/i.test(error.message||error.code||"")){throw Object.assign(new Error(error.message),{code:/row-level|permission|not allowed|حسابك/i.test(error.message||"")?"permission_denied":"error"})}}
+    /* 8.9.219: لو الدالة القديمة على السيرفر بايظة (ON CONFLICT مش متوافق مع سكيما المواقع)، نكمل بالطريقة العادية بدل ما نفشل */
+    if(!/function|does not exist|schema cache|PGRST202|on conflict|unique or exclusion|constraint matching|42P10/i.test(error.message||error.code||"")){throw Object.assign(new Error(error.message),{code:/row-level|permission|not allowed|حسابك/i.test(error.message||"")?"permission_denied":"error"})}}
    catch(e){if(e&&e.code)throw e}}
   await db.doc("attendance/"+d).set({date:d,records:recs,updatedAt:Date.now()})
 }
