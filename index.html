@@ -2298,7 +2298,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.221";
+const APP_VER="8.9.222";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -14279,6 +14279,41 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
       <div class="muted" style="font-size:13px;margin-top:3px">التزم وألزم العاملين بإجراءات ومهمات السلامة والوقاية · <b>🦺 السلامة مسؤولية الجميع</b></div>
     </div>`;
 
+    /* ===== 1.5) إشعار النهارده: التصاريح اللي اتطلب اعتمادها النهارده ومستنية مني كطرف ===== */
+    const ymd=ms=>{try{const d=new Date(ms),z=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate())}catch(e){return ""}};
+    const askDay=p=>p&&p.reqAt?ymd(p.reqAt):String((p&&(p.startDate||p.date))||"");
+    const PF=(()=>{try{return pendingForMe()}catch(e){return {sup:[],final:[],mine:[]}}})();
+    const askItems=(()=>{
+      const seen={},out=[];
+      const add=(p,k)=>{if(!p||!p.id||seen[p.id])return;seen[p.id]=1;out.push({p,k})};
+      (PF.sup||[]).forEach(p=>add(p,"sup"));
+      (PF.final||[]).forEach(p=>add(p,"final"));
+      mine.forEach(p=>add(p,"sign"));
+      return out.filter(x=>askDay(x.p)===today());
+    })();
+    const askLbl={sup:["🟠 اعتمادك كمشرف/مهندس تنفيذ","p-open"],final:["🔵 اعتمادك كمسؤول سلامة","p-appr"],sign:["✍ توقيعك كطرف","p-open"]};
+    const askBtn=x=>x.k==="sign"
+      ? `<button type="button" class="btn sm primary" onclick="ptwSignNow('${H(x.p.id)}')">✍ وقّع</button>`
+      : `<button type="button" class="btn sm primary" onclick="ptwQuick('${H(x.p.id)}')">✍ اعتماد وتوقيع</button>`;
+    const askRow=x=>{const p=x.p,L=askLbl[x.k]||askLbl.sign;
+      const t=p.reqAt?new Date(p.reqAt).toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"}):"";
+      return `<div class="li" style="align-items:flex-start;flex-wrap:wrap">
+        <span class="pill ${L[1]}" style="min-width:150px;justify-content:center">${L[0]}</span>
+        <div class="grow" style="min-width:200px">
+          <div class="t">${H(p.number||"")} · ${H(p.location||p.desc||"—")}</div>
+          <div class="s">${H((PTW_TYPES[p.type]||{}).ar||"")}${p.requester?" · طلب: "+H(p.requester):""}${t?" · "+H(t):""}</div>
+        </div>
+        <div class="row-actions">${askBtn(x)}
+          <button type="button" class="btn ghost sm" onclick="printPermit('${H(p.id)}')">👁 عرض</button></div></div>`};
+    const notice=askItems.length?`<div class="card" style="border-inline-start:5px solid var(--bad);margin-bottom:14px">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <h3 style="margin:0" class="grow">🔔 مستني منك النهارده <span class="pill p-canc">${askItems.length}</span></h3>
+        <span class="muted" style="font-size:12px">${fmtDate(today())}</span>
+      </div>
+      <p class="muted" style="font-size:12.5px;margin:4px 0 10px">تصاريح اتطلب اعتمادها النهارده وانت طرف فيها — دي أولوية قبل أي حاجة.</p>
+      <div class="list">${askItems.map(askRow).join("")}</div>
+    </div>`:"";
+
     /* ===== 2) شريط الأرقام — نظرة واحدة ===== */
     const F=["todo","all","live","late","sign","pend","closed","ref"].includes(ui.todayF)?ui.todayF:"todo";
     const closedP=P.filter(p=>p.status==="closed");
@@ -14365,7 +14400,7 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
        :`<div class="muted" style="padding:4px 0">${V[3]}</div>`}
     </div>`;
 
-    return hero+actCard+strip+resCard;
+    return hero+notice+actCard+strip+resCard;
   }
   window.wsExecTodayHTML=wsExecTodayHTML;
   window.todayFilter=function(k){
