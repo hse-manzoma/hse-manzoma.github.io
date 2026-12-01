@@ -2298,7 +2298,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.213";
+const APP_VER="8.9.214";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -14524,7 +14524,28 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
       ${groups}
     </div>`;
   };
-    window.faQuickHTML=function(){return ""};
+
+  /* «اعرف دورك» في آخر صفحة «اليوم» */
+  window.roleGuideCardHTML=function(){
+    try{
+      const role=myRole(),txt=roleGuideText(role);if(!txt)return "";
+      return `<div class="card" id="roleGuideToday" style="margin-top:14px">
+        <div style="display:flex;gap:8px;align-items:center">
+          <h3 class="grow" style="margin:0">🧭 اعرف دورك — ${esc(ROLES_ALL()[role]?.ar||"")}</h3>
+          ${can("sys.admin")?`<button class="btn ghost sm" onclick="roleGuideEdit('${role}')">✏️ تعديل</button>`:""}
+        </div>
+        <div style="white-space:pre-line;margin-top:8px;line-height:1.9">${esc(txt)}</div></div>`;
+    }catch(e){return ""}
+  };
+  {const sub=(WS_DEF.ws_daily&&WS_DEF.ws_daily.subs||[]).find(x=>x.k==="todo");
+   if(sub&&!sub.__rg){sub.__rg=1;const _h=sub.html;
+     sub.html=async function(){const h=await _h.apply(this,arguments);return h+roleGuideCardHTML()}}}
+  {const sub=(WS_DEF.ws_today&&WS_DEF.ws_today.subs||[]).find(x=>x.k==="today");
+   if(sub&&!sub.__rg){sub.__rg=1;const _h=sub.html;
+     sub.html=function(){return _h.apply(this,arguments)+roleGuideCardHTML()}}}
+
+  /* الكارتين بقوا واحد */
+  window.faQuickHTML=function(){return ""};
   if(typeof wsQuickHTML==="function")window.wsQuickHTML=function(){return qaGridHTML()};
 
   /* ============================================================
