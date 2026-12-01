@@ -2298,7 +2298,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.215";
+const APP_VER="8.9.217";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -6717,7 +6717,7 @@ const isInsp=r=>CHECKLIST_FORMS.includes(r.form)||r.form==="F-HSE-08-01"||r.form
 function userInsp(uid,s,e){
   try{return (S.inspections||[]).filter(x=>x&&x.createdBy===uid&&x.date&&x.date>=s&&x.date<=e)}catch(err){return []}
 }
-function inspRow(x){
+function flInspRow(x){   /* الاسم inspRow محجوز لدالة تانية في المنظومة */
   const t=(typeof INSP_SPECS!=="undefined"&&INSP_SPECS[x.equipType]||{}).code||"F-HSE-18-01";
   return {iid:x.id,t:`فحص معدة — ${x.equipType||""}${x.code?" · "+x.code:""}`,
           s:`${fmtDate(x.date)} · ${t}${x.approved||x.review?" · معتمد":""}`,go:`inspGo('${esc(x.id)}')`};
@@ -7622,7 +7622,7 @@ function flOpen(uid,kind){const ws=flStart(),pw=flPeriod()==="month"?"الشهر
   const rec=r=>({rid:r.id,t:`${recKindAr(r)}${r.f?.desc?" — "+String(r.f.desc).slice(0,50):""}`,s:fmtDate(r.date)+(r.review||r.approved?" · معتمد":""),go:`flGoRec('${esc(r.id)}')`});
   const ptw=x=>({t:`تصريح ${x.number||""} ${PTW_TYPES?.[x.type]?.ar||""}`,s:`${x.location||""} · ${x.status||""}`,go:`flGoPtw('${esc(x.id)}')`});
   if(kind==="lect"){title="محاضرات "+pw;rows=W.filter(isLect).map(rec)}
-  else if(kind==="insp"){title="تفتيش "+pw;rows=[...W.filter(isInsp).map(rec),...userInsp(uid,ws,t0).map(inspRow)].sort((a,b)=>String(b.s).localeCompare(String(a.s)))}
+  else if(kind==="insp"){title="تفتيش "+pw;rows=[...W.filter(isInsp).map(rec),...userInsp(uid,ws,t0).map(flInspRow)].sort((a,b)=>String(b.s).localeCompare(String(a.s)))}
   else if(kind==="obs"){title="ملاحظات "+pw;rows=W.filter(isObs).map(rec)}
   else if(kind==="apr"){title="اعتمادات التصاريح "+(pw==="الشهر"?"هذا الشهر":"هذا الأسبوع");rows=S.permits.filter(x=>(x.flow||[]).some(f=>f.by===uid&&f.at>=Date.parse(ws)&&["supok","hseok","approved"].includes(f.st))).map(ptw)}
   else if(kind==="rev"){title="نماذج مستنية اعتماده";rows=S.records.filter(r=>recTodoFor(r,uid)==="review").map(rec)}
@@ -7630,7 +7630,7 @@ function flOpen(uid,kind){const ws=flStart(),pw=flPeriod()==="month"?"الشهر
   else if(kind==="ptw"){title="طلبات تصاريح مستنياه";const pe=S.permits.filter(x=>isReq(x)&&((!x.hseOk&&(x.hseUid===uid||!x.hseUid))||(!isSupOk(x)&&(x.supUid===uid||!x.supUid))));rows=pe.map(ptw)}
   else if(kind==="eq"){const o=$("overlayRoot");if(o)o.innerHTML="";ui.eqKind="ext";show("equip");return}
   else if(kind==="task"){title="مهام مفتوحة";rows=S.tasks.filter(x=>x.status!=="done"&&p?.emp_id&&x.assignee===p.emp_id).map(x=>({t:x.title||"مهمة",s:x.due?"الميعاد "+fmtDate(x.due):"",go:`taskRun('${esc(x.id)}')`}))}
-  else if(kind==="insp_day"){title="قوائم تفتيش النهارده";rows=[...D.filter(isInsp).map(rec),...userInsp(uid,t0,t0).map(inspRow)]}
+  else if(kind==="insp_day"){title="قوائم تفتيش النهارده";rows=[...D.filter(isInsp).map(rec),...userInsp(uid,t0,t0).map(flInspRow)]}
   else{title="نشاط "+pw;rows=W.map(rec)}
   const _ttl=`${title}${p?" — "+profName(p):""}`;
   window._flLast={title:_ttl,rows,ids:rows.map(r=>r.rid).filter(Boolean),iids:rows.map(r=>r.iid).filter(Boolean),when:`${fmtDate(ws)} — ${fmtDate(t0)}`,who:p?profName(p):""};
@@ -11368,7 +11368,7 @@ function wsQuickHTML(){const a=allowedTabs()||[],has=t=>a.includes(t),ed=t=>has(
   if(myE||myEmpId())L.push(["📨 طلباتي (إجازة / إذن / تكليف / مأمورية)","quickPick('طلب لنفسي فقط',[['🏖 طلب إجازة','leaveReqForm()'],['⏱ طلب إذن',&quot;dutyReqForm('perm')&quot;],['📌 طلب تكليف',&quot;dutyReqForm('one')&quot;],['🚗 طلب مأمورية',&quot;dutyReqForm('mission')&quot;]])"]);
   if(!L.length)return "";
   return `<div class="card" style="margin-bottom:12px"><h3 style="margin-top:0">تسجيل سريع</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">${L.map(([t,fn,pr])=>`<button type="button" class="btn${pr?" primary":""}" style="min-height:48px;white-space:normal" onclick="${fn}">${t}</button>`).join("")}</div></div>`}
-{const sub=(WS_DEF.ws_daily.subs||[]).find(x=>x.k==="todo");if(sub){const _h=sub.html;sub.html=async function(){const h=await _h.apply(this,arguments);return (wsPersona()==="field"?wsQuickHTML():"")+h}}}
+{const sub=(WS_DEF.ws_daily.subs||[]).find(x=>x.k==="todo");if(sub){const _h=sub.html;sub.html=async function(){const h=await _h.apply(this,arguments);return (wsQuickHTML()||"")+h}}}  /* 8.9.217: «تسجيل سريع» لكل الأدوار اللي ليها صلاحية، مش الأوفيسر بس */
 /* القوى العاملة للمراقب: الاسم والكود بس (لإرفاقهم بالمحاضرة) — من غير بطاقات ولا مقاولين */
 {const _at3=allowedTabs;allowedTabs=function(){const b=_at3.apply(this,arguments);return b&&isMonitor()?b.filter(t=>t!=="contractors"):b};
  const _w3=wsSubs;wsSubs=function(k){const L=_w3.apply(this,arguments);return isMonitor()?L.filter(x=>x.view!=="contractors"):L};
