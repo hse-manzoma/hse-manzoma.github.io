@@ -2298,7 +2298,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.223";
+const APP_VER="8.9.224";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -14842,6 +14842,307 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
    function fixMe(){if(isExecPersona()){WS_DEF.ws_me.t="حسابي";WS_DEF.ws_me.ic="👤";TAB_NAMES.ws_me="حسابي"}else{WS_DEF.ws_me.t=_o;TAB_NAMES.ws_me=_o}}
    const _sh=window.show;window.show=function(){try{fixMe()}catch(e){}return _sh.apply(this,arguments)};
    setTimeout(fixMe,1500);}
+})();
+</script>
+<script>
+/* ============================================================
+   8.9.224 — المساعد الصوتي «سَنَد»
+   بيشتغل جوه المنظومة من غير أي سيرفر خارجي ولا مفاتيح API:
+   • التعرّف على الكلام: Web Speech API بلغة ar-EG (Chrome / Edge / Android).
+   • الفهم: مطابقة أوامر محليّة — مفيش ذكاء اصطناعي ولا تكلفة ولا بيانات بتخرج.
+   • الرد: speechSynthesis بصوت عربي (ينفع تقفله).
+   قاعدة أمان: الأوامر اللي بتغيّر بيانات (إثبات حضور / إغلاق تصريح)
+   مابتتنفذش لوحدها أبداً — بتستنى دوسة «نفّذ».
+   ============================================================ */
+(function(){
+  "use strict";
+  const $$=id=>document.getElementById(id);
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition||null;
+  const TTS=window.speechSynthesis||null;
+  const LS={get k(){return "va_voice"}};
+
+  /* ---------- تطبيع النص العربي ---------- */
+  const AR_D="٠١٢٣٤٥٦٧٨٩";
+  function vaNorm(s){
+    return String(s==null?"":s).toLowerCase()
+      .replace(/[٠-٩]/g,d=>String(AR_D.indexOf(d)))
+      .replace(/[ً-ْـٰ]/g,"")
+      .replace(/[أإآٱ]/g,"ا")
+      .replace(/ى/g,"ي").replace(/ؤ/g,"و").replace(/ئ/g,"ي")
+      .replace(/ة/g,"ه")
+      .replace(/[^ء-ي0-9a-z\s]/g," ")
+      .replace(/\s+/g," ").trim();
+  }
+
+  /* مطابقة على حدود الكلمة (مع بادئات ال/وال/بال/لل) — عشان «مفهوم» ماتتحسبش «هوم» */
+  function vaHas(n,w){
+    w=vaNorm(w);if(!w)return false;
+    const sp=" "+n;
+    for(const p of ["","ال","وال","بال","فال","لل","ل","ب","و","ف"])if(sp.includes(" "+p+w))return true;
+    return false;
+  }
+
+  /* ---------- أدوات مساعدة ---------- */
+  const okTab=t=>{try{return !t||(allowedTabs()||[]).includes(t)}catch(e){return true}};
+  const edTab=t=>{try{return okTab(t)&&tabLevel(t)!=="view"}catch(e){return okTab(t)}};
+  function vaShow(list){for(const t of list){try{if(VIEWS[t]&&okTab(t)!==false){show(t);return true}}catch(e){}}
+    try{show(list[0])}catch(e){}return true}
+  function vaSpeakOn(){try{return localStorage.getItem(LS.k)!=="0"}catch(e){return true}}
+  function vaSay(txt){
+    if(!TTS||!vaSpeakOn()||!txt)return;
+    try{TTS.cancel();const u=new SpeechSynthesisUtterance(String(txt));u.lang="ar-EG";u.rate=1;
+      const v=(TTS.getVoices()||[]).find(x=>/^ar/i.test(x.lang));if(v)u.voice=v;TTS.speak(u)}catch(e){}
+  }
+
+  /* ---------- أرقام التصاريح ---------- */
+  function vaFindPermit(txt){
+    const n=vaNorm(txt);
+    const digits=(n.match(/\b\d{1,6}\b/g)||[]);
+    if(!digits.length)return null;
+    const L=(S.permits||[]);
+    for(const d of digits){
+      const hit=L.find(p=>String(p.number||"").replace(/\D/g,"")===String(+d));
+      if(hit)return hit;
+    }
+    for(const d of digits){
+      const hit=L.find(p=>String(p.number||"").includes(d));
+      if(hit)return hit;
+    }
+    return null;
+  }
+
+  /* ---------- الردود المعلوماتية ---------- */
+  function vaDuties(){
+    let late=0,sign=0,appr=0;
+    try{const P=(typeof myPermits==="function")?myPermits():[];
+      late=P.filter(p=>(p.status==="open"||p.status==="approved")&&(typeof ptwEndPassed==="function"&&ptwEndPassed(p))).length;
+      sign=P.filter(p=>{try{return p.status!=="closed"&&p.status!=="cancelled"&&!(p.signs||{})[ME.id]&&canSignPermit(p)}catch(e){return false}}).length;
+    }catch(e){}
+    try{const F=pendingForMe();appr=(F.sup||[]).length+(F.final||[]).length}catch(e){}
+    const parts=[];
+    if(appr)parts.push(`${appr} طلب مستني اعتمادك`);
+    if(sign)parts.push(`${sign} تصريح مستني توقيعك`);
+    if(late)parts.push(`${late} تصريح متأخر عن الإغلاق`);
+    return parts.length?("عندك "+parts.join("، وَ")+"."):"مفيش حاجة متأخرة عليك دلوقتي.";
+  }
+  function vaLate(){
+    try{const P=(typeof myPermits==="function")?myPermits():[];
+      const L=P.filter(p=>(p.status==="open"||p.status==="approved")&&(typeof ptwEndPassed==="function"&&ptwEndPassed(p)));
+      if(!L.length)return "مفيش تصاريح متأخرة عن ميعاد الإغلاق.";
+      return `${L.length} تصريح متأخر: `+L.slice(0,4).map(p=>`${p.number||""} في ${p.location||"—"}`).join("، ")+(L.length>4?"، وغيرهم.":".");
+    }catch(e){return "معرفتش أجيب التصاريح المتأخرة."}
+  }
+
+  /* ---------- جدول الأوامر ----------
+     must : كل مجموعة لازم تلاقي كلمة منها (ده اللي بيمنع اللخبطة)
+     k    : كلمات بتزوّد الدرجة بس
+     wr   : أمر بيغيّر بيانات ⇒ لازم دوسة «نفّذ»
+  ------------------------------------- */
+  const C=[
+    /* تنقل */
+    {t:"صفحة اليوم",must:[["اليوم","النهارده","الرئيسيه","البدايه","هوم"]],k:"افتح روح",run:()=>vaShow(["ws_today","dash"])},
+    {t:"تصاريح العمل",must:[["تصريح","تصاريح","بيرمت"]],k:"افتح اعرض صفحه قايمه",tab:"ptw",run:()=>vaShow(["ptw"])},
+    {t:"النماذج والسجلات",must:[["نموذج","نماذج","سجل","سجلات"]],k:"افتح اعرض",tab:"forms",run:()=>vaShow(["forms"])},
+    {t:"المتابعة والإجراءات",must:[["متابعه","اجراء","اجراءات","تصحيحي","تصحيحيه"]],k:"افتح اعرض",run:()=>vaShow(["actions","follow"])},
+    {t:"المعدات",must:[["معده","معدات"]],k:"افتح اعرض صفحه",tab:"equip",run:()=>vaShow(["equip"])},
+    {t:"القوى العاملة",must:[["عماله","عمال","العامله","منبور"]],k:"افتح اعرض",tab:"manpower",run:()=>vaShow(["manpower"])},
+    {t:"المقاولون",must:[["مقاول","مقاولين","مقاولون"]],k:"افتح اعرض",tab:"contractors",run:()=>vaShow(["contractors"])},
+    {t:"مخزن المهمات",must:[["مخزن","المخزن"]],k:"افتح اعرض مهمات وقايه",tab:"ppe",run:()=>vaShow(["ppe"])},
+    {t:"طلبات المهمات",must:[["طلب","طلبات"],["مهمات","احتياج","توريد"]],k:"افتح اعرض",run:()=>vaShow(["matreq"])},
+    {t:"التقرير الشهري",must:[["تقرير","التقرير"]],k:"افتح شهري اعرض",tab:"report",run:()=>vaShow(["report"])},
+    {t:"مكتب السلامة",must:[["مكتب","مستندات","ملفات"]],k:"افتح اعرض",run:()=>vaShow(["office"])},
+    {t:"تقييم المخاطر",must:[["مخاطر","ريسك"]],k:"تقييم افتح مكتبه",run:()=>vaShow(["risk"])},
+    {t:"الشات",must:[["شات","دردشه","محادثه","رسايل","رسائل"]],k:"افتح",run:()=>vaShow(["chat"])},
+    {t:"حسابي",must:[["حسابي","ملفي","بروفايل","بياناتي"]],k:"افتح اعرض",run:()=>vaShow(["ws_me","me"])},
+    {t:"الإعدادات",must:[["اعدادات","الاعدادات","الضبط"]],k:"افتح",tab:"settings",run:()=>vaShow(["settings"])},
+    {t:"الإشعارات",must:[["اشعار","اشعارات","تنبيه","تنبيهات"]],k:"افتح اعرض مركز",run:()=>{try{notifCenterSheet()}catch(e){toast("مركز الإشعارات مش متاح")}}},
+    {t:"بحث عام",must:[["دور","ابحث","بحث","لاقي","هات"]],k:"عن في المنظومه",run:()=>{try{gsOpen()}catch(e){}}},
+    /* فتح نماذج (مش بيحفظ حاجة لحد ما تدوس حفظ) */
+    {t:"تصريح عمل جديد",must:[["تصريح","تصاريح"],["جديد","اصدر","انشي","اعمل"]],k:"عمل",tab:"ptw",ed:1,run:()=>ptwForm()},
+    {t:"طلب فتح تصريح",must:[["تصريح"],["اطلب","طلب"]],k:"فتح",tab:"ptw",ed:1,run:()=>ptwRequestForm()},
+    {t:"بلاغ وضع أو تصرف غير آمن",must:[["امن","امنه","خطر","ملاحظه","بلاغ","بلغ"]],k:"غير وضع تصرف ظرف شوفت",tab:"forms",ed:1,run:()=>recordForm("F-HSE-07-03")},
+    {t:"حادث أو حادث وشيك",must:[["حادث","حوادث","اصابه","وشيك"]],k:"سجل جديد بلغ",tab:"forms",ed:1,run:()=>recordForm("F-HSE-03-01")},
+    {t:"مخالفة",must:[["مخالفه","مخالفات"]],k:"سجل اعمل جديده على",tab:"forms",ed:1,
+      run:()=>quickPick("مخالفة على",[["👷 القوى العاملة الذاتية","homeSelfViolation()"],["🏗 القوى العاملة (مقاول)","homeContractorViolation()"]])},
+    {t:"محاضرة توعية",must:[["محاضره","محاضرات","توعيه","تدريب"]],k:"سجل اعمل جديده",tab:"forms",ed:1,
+      run:()=>quickPick("محاضرة",[["🎯 توعية بنشاط (من الريسك)","tbtFromRA()"],["🎓 محاضرة توعية (TBT)","recordForm('F-HSE-24-02')"],["🎓 محاضرة سلامة أولية","recordForm('F-HSE-24-01')"]])},
+    {t:"فحص معدة",must:[["فحص","افحص","تفتيش"]],k:"معده معدات قايمه",run:()=>vaShow(["inspection"])},
+    {t:"حالة إسعاف أولية",must:[["اسعاف","اسعافات","علاج","جرح"]],k:"حاله سجل اوليه",run:()=>{try{faForm()}catch(e){toast("الإسعافات مش متاحة لحسابك")}}},
+    {t:"سجل الإسعافات",must:[["اسعاف","اسعافات"],["سجل","قايمه","كشف"]],k:"اعرض",run:()=>{try{faSheet()}catch(e){}}},
+    {t:"إذن صرف مهمات",must:[["اذن","صرف"],["صرف","مهمات","وقايه"]],k:"اعمل جديد",run:()=>{try{issueForm()}catch(e){toast("إذن الصرف للأدمن وأخصائي السلامة")}}},
+    {t:"طلب إجازة",must:[["اجازه","اجازات"]],k:"طلب اطلب",run:()=>{try{leaveReqForm()}catch(e){}}},
+    {t:"طلب إذن",must:[["اذن"],["طلب","اطلب"]],k:"خروج",run:()=>{try{dutyReqForm("perm")}catch(e){}}},
+    {t:"طلب مأمورية",must:[["ماموريه","ماموريات"]],k:"طلب اطلب",run:()=>{try{dutyReqForm("mission")}catch(e){}}},
+    {t:"طلب احتياج مهمات",must:[["احتياج","توريد"]],k:"طلب اطلب مهمات",run:()=>{try{mrForm()}catch(e){}}},
+    /* استعلام — بيرد بالصوت */
+    {t:"إيه المطلوب مني",must:[["المطلوب","مطلوب","عليا","علي","عندي"]],k:"ايه النهارده مني حاجه",say:()=>vaDuties()},
+    {t:"التصاريح المتأخرة",must:[["متاخر","متاخره","فات","عدي"]],k:"تصريح تصاريح ميعاد اغلاق ايه",say:()=>vaLate()},
+    /* بيغيّر بيانات ⇒ تأكيد */
+    {t:"إثبات حضوري النهارده",must:[["حاضر","حضوري","حضور"]],k:"انا سجل اثبت النهارده",wr:1,
+      run:()=>{try{homeConfirmAttendance(today())}catch(e){toast("تسجيل الحضور مش متاح لحسابك")}}}
+  ];
+
+  /* ---------- المطابقة ---------- */
+  function vaMatch(raw){
+    const n=vaNorm(raw);
+    if(!n)return null;
+    let best=null;
+    for(const c of C){
+      if(c.tab&&!okTab(c.tab))continue;
+      if(c.ed&&c.tab&&!edTab(c.tab))continue;
+      let ok=true,sc=0;
+      for(const g of (c.must||[])){
+        const hit=g.find(w=>vaHas(n,w));
+        if(!hit){ok=false;break}
+        sc+=6+hit.length/4;
+      }
+      if(!ok)continue;
+      for(const w of String(c.k||"").split(" ")){
+        if(w.length>2&&vaHas(n,w))sc+=1.2;
+      }
+      if(!best||sc>best.sc)best={c,sc};
+    }
+    if(!best)return null;
+    const p=vaFindPermit(raw);
+    return {cmd:best.c,permit:p,text:raw};
+  }
+
+  /* ---------- الواجهة ---------- */
+  let REC=null,LISTEN=false,LAST=null;
+
+  function vaRender(){
+    const box=$$("vaOut");if(!box)return;
+    if(!LAST){box.innerHTML=`<div class="muted" style="font-size:13px;padding:6px 0">قول أمرك أو اكتبه تحت.</div>`;return}
+    const c=LAST.cmd,p=LAST.permit;
+    const extra=p?`<div class="muted" style="font-size:12px;margin-top:4px">📄 التصريح: <b>${esc(p.number||"")}</b> · ${esc(p.location||"")}</div>`:"";
+    if(c.say){
+      const ans=c.say();
+      box.innerHTML=`<div class="card" style="margin:0;border-inline-start:4px solid var(--accent)"><b>${esc(c.t)}</b>
+        <p style="margin:6px 0 0;font-size:14px">${esc(ans)}</p></div>`;
+      vaSay(ans);return;
+    }
+    box.innerHTML=`<div class="card" style="margin:0;border-inline-start:4px solid ${c.wr?"var(--bad)":"var(--ok,var(--accent))"}">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <b class="grow">${c.wr?"⚠️ ":"▶ "}${esc(c.t)}</b>
+        <button type="button" class="btn sm primary" id="vaGo">نفّذ</button></div>
+      ${extra}
+      ${c.wr?`<div class="muted" style="font-size:12px;margin-top:6px">الأمر ده بيسجّل بيانات — مش هيتنفذ غير لما تدوس «نفّذ».</div>`:""}</div>`;
+    const g=$$("vaGo");if(g)g.onclick=()=>vaExec();
+    if(!c.wr)setTimeout(()=>{if(LAST&&LAST.cmd===c)vaExec()},450);
+  }
+  function vaExec(){
+    if(!LAST)return;const c=LAST.cmd,p=LAST.permit;
+    try{const r=$$("overlayRoot");if(r)r.innerHTML=""}catch(e){}
+    vaSay(c.t);
+    setTimeout(()=>{try{
+      if(p&&!c.wr&&(c.tab==="ptw"||/تصريح|تصاريح/.test(c.t))&&typeof printPermit==="function"){printPermit(p.id);return}
+      c.run&&c.run();
+    }catch(e){console.error("va",e);toast("الأمر مانفذش")}},120);
+    LAST=null;
+  }
+
+  function vaStop(){LISTEN=false;try{REC&&REC.stop()}catch(e){}vaBtnSync()}
+  function vaBtnSync(){
+    const b=$$("vaMic");if(!b)return;
+    b.textContent=LISTEN?"⏹":"🎙";
+    b.style.background=LISTEN?"var(--bad)":"var(--accent)";
+    const s=$$("vaState");if(s)s.textContent=LISTEN?"بسمعك… اتكلم دلوقتي":"دوس الميكروفون واتكلم";
+  }
+  function vaListen(){
+    if(!SR){toast("المتصفح ده مش بيدعم التعرّف على الصوت — اكتب الأمر");return}
+    if(LISTEN){vaStop();return}
+    try{
+      REC=new SR();REC.lang="ar-EG";REC.interimResults=true;REC.continuous=false;REC.maxAlternatives=3;
+      REC.onstart=()=>{LISTEN=true;vaBtnSync()};
+      REC.onerror=e=>{LISTEN=false;vaBtnSync();
+        const m={"not-allowed":"لازم تسمح للموقع باستخدام الميكروفون","service-not-allowed":"الميكروفون مرفوض من إعدادات المتصفح","no-speech":"مسمعتش صوت — جرّب تاني","network":"محتاج إنترنت عشان التعرّف على الصوت"}[e.error];
+        const s=$$("vaState");if(s)s.textContent=m||("مشكلة في الميكروفون: "+e.error)};
+      REC.onend=()=>{LISTEN=false;vaBtnSync()};
+      REC.onresult=ev=>{
+        let fin="",itm="";
+        for(let i=ev.resultIndex;i<ev.results.length;i++){
+          const r=ev.results[i];if(r.isFinal)fin+=r[0].transcript;else itm+=r[0].transcript;
+        }
+        const t=$$("vaTxt");if(t)t.value=(fin||itm).trim();
+        if(fin){
+          let best=null;
+          for(let i=0;i<ev.results.length;i++){const r=ev.results[i];if(!r.isFinal)continue;
+            for(let a=0;a<r.length;a++){const m=vaMatch(r[a].transcript);if(m&&(!best||true)){best=m;break}}}
+          LAST=best;
+          if(!LAST){const s=$$("vaState");if(s)s.textContent="مفهمتش الأمر — جرّب بصيغة تانية أو اختار من القايمة تحت";vaSay("مفهمتش، جرّب تاني")}
+          vaRender();
+        }
+      };
+      REC.start();
+    }catch(e){toast("مقدرتش أشغّل الميكروفون")}
+  }
+  function vaRun(){
+    const t=$$("vaTxt");if(!t)return;
+    LAST=vaMatch(t.value);
+    if(!LAST){const s=$$("vaState");if(s)s.textContent="مفهمتش الأمر — بص على أمثلة الأوامر تحت";}
+    vaRender();
+  }
+
+  window.vaOpen=function(){
+    const groups=[
+      ["🧭 تنقّل",["افتح التصاريح","روح لصفحة اليوم","افتح النماذج","افتح المعدات","افتح المقاولين","افتح التقرير"]],
+      ["📝 تسجيل",["اعمل تصريح جديد","اطلب فتح تصريح","بلّغ عن وضع غير آمن","سجّل حادث","سجّل مخالفة","اعمل محاضرة توعية","حالة إسعاف"]],
+      ["❓ استعلام",["إيه المطلوب مني","إيه التصاريح المتأخرة","دوّر على B25"]],
+      ["⚠️ محتاج تأكيد",["أنا حاضر النهارده"]]
+    ];
+    const chips=groups.map(([h,L])=>`<div style="margin-top:9px"><div class="muted" style="font-size:11px;font-weight:800;margin-bottom:5px">${h}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">${L.map(x=>`<button type="button" class="btn ghost sm va-eg" data-eg="${esc(x)}" style="font-size:11.5px;padding:4px 9px">${esc(x)}</button>`).join("")}</div></div>`).join("");
+    openSheet("🎙 المساعد الصوتي — سَنَد",`
+      <div style="text-align:center;padding:4px 0 2px">
+        <button type="button" id="vaMic" aria-label="اتكلم"
+          style="width:86px;height:86px;border-radius:50%;border:0;color:#fff;font-size:34px;cursor:pointer;background:var(--accent);box-shadow:0 10px 26px -12px var(--accent)">🎙</button>
+        <div id="vaState" class="muted" style="font-size:12.5px;margin-top:9px">دوس الميكروفون واتكلم</div>
+      </div>
+      <div class="form" style="margin-top:10px">
+        <div class="field full"><label for="vaTxt">أو اكتب الأمر</label>
+          <div style="display:flex;gap:6px"><input id="vaTxt" autocomplete="off" placeholder="مثلاً: افتح التصاريح" style="flex:1;min-width:0">
+          <button type="button" class="btn primary" id="vaRun">تمام</button></div></div>
+      </div>
+      <div id="vaOut" style="margin-top:4px"></div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap">
+        <b style="font-size:12.5px">أوامر تقدر تقولها</b><div class="grow"></div>
+        <label style="display:flex;align-items:center;gap:5px;font-size:12px"><input type="checkbox" id="vaVoice" ${vaSpeakOn()?"checked":""}> يرد عليا بصوت</label>
+      </div>
+      ${chips}
+      <p class="muted" style="font-size:11.5px;margin:12px 0 0">الصوت بيتحوّل لنص بخدمة المتصفح (محتاجة إنترنت)، والفهم والتنفيذ بيحصلوا جوه المنظومة. مفيش بيانات بتتبعت لأي جهة تانية.</p>
+    `,null,null);
+    LAST=null;LISTEN=false;
+    const m=$$("vaMic");if(m)m.onclick=vaListen;
+    const r=$$("vaRun");if(r)r.onclick=vaRun;
+    const t=$$("vaTxt");if(t)t.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();vaRun()}});
+    const v=$$("vaVoice");if(v)v.onchange=()=>{try{localStorage.setItem(LS.k,v.checked?"1":"0")}catch(e){}};
+    document.querySelectorAll(".va-eg").forEach(b=>b.onclick=()=>{const x=$$("vaTxt");if(x){x.value=b.dataset.eg;vaRun()}});
+    vaRender();
+    if(SR)setTimeout(vaListen,350);
+  };
+
+  /* ---------- الزرار العائم ---------- */
+  function vaFab(){
+    if($$("vaFab"))return;
+    const b=document.createElement("button");
+    b.id="vaFab";b.type="button";b.title="المساعد الصوتي";b.setAttribute("aria-label","المساعد الصوتي");
+    b.textContent="🎙";
+    b.style.cssText="position:fixed;z-index:50;inset-inline-start:14px;bottom:calc(16px + env(safe-area-inset-bottom,0px));"+
+      "width:50px;height:50px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:21px;cursor:pointer;"+
+      "box-shadow:0 10px 24px -10px rgba(0,0,0,.55);opacity:.92;transition:transform .15s ease";
+    b.onmouseenter=()=>b.style.transform="scale(1.07)";
+    b.onmouseleave=()=>b.style.transform="scale(1)";
+    b.onclick=()=>vaOpen();
+    document.body.appendChild(b);
+    const root=$$("overlayRoot");
+    if(root&&window.MutationObserver){
+      const sync=()=>{b.style.display=root.innerHTML.trim()?"none":"block"};
+      new MutationObserver(sync).observe(root,{childList:true,subtree:true});sync();
+    }
+  }
+  function vaBoot(){try{if(typeof ME!=="undefined"&&ME&&ME.id)vaFab();else setTimeout(vaBoot,1200)}catch(e){setTimeout(vaBoot,1500)}}
+  setTimeout(vaBoot,1600);
+  window.vaFab=vaFab;
 })();
 </script>
 </body></html>
