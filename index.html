@@ -2298,7 +2298,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.225";
+const APP_VER="8.9.226";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -3161,6 +3161,16 @@ VIEWS.manpower={
     $("mpList").innerHTML=L.length?`<div class="card"><div class="muted" style="font-size:13px;margin-bottom:6px">${L.length} شخص</div><div class="list">${pg.rows.map(personRow).join("")}</div>${pg.btn||""}</div>`:`<div class="card">${emptyState("مفيش نتايج","")}</div>`;
   }
 };
+/* 8.9.226: فتح الشخص من البحث والمساعد = ملف الموظف نفسه (مش نشاط الشهر).
+   لو القوى العاملة مش متاحة لحسابك بنرجع لنشاطه في الفريق. */
+function personGoCode(e){
+  try{
+    const id=String(e&&e.id||"").replace(/'/g,"\\'");
+    if(id&&(allowedTabs()||[]).includes("manpower"))return `gsGo("personFile('${id}')")`;
+    const pr=(S.profiles||[]).find(x=>x.emp_id===e.id);
+    return pr?`gsGo("flOpen('${String(pr.id).replace(/'/g,"\\'")}','all')")`:`gsGo("show('team')")`;
+  }catch(err){return `gsGo("show('team')")`}
+}
 function personFile(id){$("overlayRoot").innerHTML="";ui.personBack=tab==="manpower"?"":tab;ui.personSel=id;show("manpower");window.scrollTo(0,0)}
 function issueFor(id){issueForm();const e=emp(id),i=$("f_emp");if(i&&e){i.value=e.name;i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}))}}
 async function quickUpload(col,id,kind,inp){const file=inp.files&&inp.files[0];if(!file||!assetsNS)return;toast("بيرفع…");
@@ -11265,7 +11275,7 @@ function gsSearch(q){const n=GS_NORM(q);if(n.length<2)return [];const hit=(...a)
   if(gsCan("forms")){add("📄 السجلات والنماذج",(S.records||[]).filter(r=>mineRec(r)&&hit(recKindAr(r),r.form,r.f?.desc,r.f?.place,r.date,fmtDate(r.date),r.createdByName,(r.rows||[]).map(x=>x?.desc).join(" "))).sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(r=>({t:`${recKindAr(r)}${r.f?.desc?" — "+String(r.f.desc).slice(0,50):""}`,s:fmtDate(r.date),go:`gsGo("flGoRec('${esc(r.id)}')")`})))}
   if(gsCan("ptw")){add("📋 التصاريح",(S.permits||[]).filter(p=>hit(p.number,p.location,p.contractor,p.status,p.work,p.activity,fmtDate(p.date||""))).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).map(p=>({t:`تصريح ${p.number||""} — ${PTW_TYPES?.[p.type]?.ar||""}`,s:`${p.location||""} · ${fmtDate(p.date||"")}`,go:`gsGo("flGoPtw('${esc(p.id)}')")`})))}
   if(gsCan("equip")){add("🧯 المعدات",(S.equipment||[]).filter(q=>q.active!==false&&hit(q.serial,q.code,q.place,q.type,q.name,q.model)).map(q=>({t:`${EQ_K?.[q.kind]?.ar||q.kind||"معدة"} ${q.code||q.serial||""}`,s:q.place||"",go:`gsGo("eqLastCard('${esc(q.id)}','${esc(q.kind||"")}')")`})))}
-  if(gsCan("team")||gsCan("manpower")){add("👥 الأشخاص",(S.employees||[]).filter(e=>e.active!==false&&hit(e.name,e.code,e.job)).map(e=>{const p=(S.profiles||[]).find(x=>x.emp_id===e.id);return {t:e.name,s:e.job||"",go:p?`gsGo("flOpen('${esc(p.id)}','all')")`:`gsGo("show('team')")`}}))}
+  if(gsCan("team")||gsCan("manpower")){add("👥 الأشخاص",(S.employees||[]).filter(e=>e.active!==false&&hit(e.name,e.code,e.job)).map(e=>{const p=(S.profiles||[]).find(x=>x.emp_id===e.id);return {t:e.name,s:e.job||"",go:personGoCode(e)}}))}
   if(gsCan("contractors")){add("🏗️ المقاولون",(S.contractors||[]).filter(c=>hit(c.name,c.trade,c.contact)).map(c=>({t:c.name||"مقاول",s:c.trade||"",go:`gsGo("show('contractors')")`})))}
   return G}
 function gsGo(code){const o=$("overlayRoot");if(o)o.innerHTML="";try{(0,eval)(code)}catch(e){console.error(e)}}
@@ -14954,9 +14964,7 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
       push("👥 الأشخاص",(S.employees||[]).filter(e=>e&&e.active!==false).map(e=>{
         const s=Math.max(vaNameScore(q,e.name||""),vaSim(q,e.code||""));
         if(s<TH)return null;
-        const p=(S.profiles||[]).find(x=>x.emp_id===e.id);
-        return {_s:s,t:e.name||"",s:[e.job,e.code].filter(Boolean).join(" · "),
-          go:p?`gsGo("flOpen('${esc2(p.id)}','all')")`:`gsGo("show('team')")`};
+        return {_s:s,t:e.name||"",s:[e.job,e.code].filter(Boolean).join(" · "),go:personGoCode(e)};
       }).filter(Boolean));
     }
     if(can("contractors")){
