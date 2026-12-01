@@ -1,16 +1,39 @@
 /* network-first service worker + daily push reminders */
-const C="hse-v330";
+const C="hse-v331";
 /* الملفات اللي لازم تكون متخزنة عشان المنظومة تفتح وانت مفيش نت */
 const SHELL=["./","index.html","supa.js","forms.json","forms-index.json","manifest.json","icon-180.png","icon-192.png","icon-512.png","icon.svg","brand-sanad-mark.svg","brand-sanad.svg","rep-logo.png"];
 const CDN=["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js",
            "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"];
+/* 8.9.227: مانخزّنش صفحة ناقصة. لو التحميل اتقطع في النص، الكاش بيفضل شايل نص ملف
+   والمنظومة ماتفتحش تاني. بنتأكد إن الـHTML كامل (فيه </html> في آخره) قبل ما نخزنه. */
+function isHtmlUrl(u){return /(^|\/)$|\.html?($|\?)/.test(String(u).split("#")[0])}
+async function putSafe(c,req,res){
+  try{
+    const key=typeof req==="string"?req:req.url;
+    if(isHtmlUrl(key)){
+      const t=await res.clone().text();
+      if(t.length<400000||!/<\/html>/i.test(t.slice(-3000)))return false;
+    }
+    await c.put(req,res);return true;
+  }catch(x){return false}
+}
 self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil((async()=>{
   const c=await caches.open(C);
-  await Promise.all(SHELL.map(async u=>{try{const r=await fetch(u,{cache:"reload"});if(r.ok)await c.put(u,r)}catch(x){}}));
+  await Promise.all(SHELL.map(async u=>{try{const r=await fetch(u,{cache:"reload"});if(r.ok)await putSafe(c,u,r)}catch(x){}}));
   /* مكتبة Supabase جاية من سيرفر تاني، فبنجيبها no-cors ونخزنها عشان تشتغل أوفلاين */
   await Promise.all(CDN.map(async u=>{try{const r=await fetch(u,{mode:"no-cors"});await c.put(u,r)}catch(x){}}));
 })())});
-self.addEventListener("activate",e=>e.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(k=>k.startsWith("hse-")&&k!==C).map(k=>caches.delete(k)));await self.clients.claim()})()));
+self.addEventListener("activate",e=>e.waitUntil((async()=>{
+  const keys=await caches.keys();
+  await Promise.all(keys.filter(k=>k.startsWith("hse-")&&k!==C).map(k=>caches.delete(k)));
+  /* تنضيف أي صفحة ناقصة اتخزنت بإصدار قديم */
+  try{const c=await caches.open(C);for(const req of await c.keys()){
+    if(!isHtmlUrl(req.url))continue;
+    const r=await c.match(req);if(!r){continue}
+    const t=await r.clone().text();
+    if(t.length<400000||!/<\/html>/i.test(t.slice(-3000)))await c.delete(req);
+  }}catch(x){}
+  await self.clients.claim()})()));
 self.addEventListener("fetch",e=>{const r=e.request;const u=new URL(r.url);if(r.method!=="GET")return;
   /* سيرفر تاني (مكتبات CDN والخطوط): الكاش الأول عشان تفتح أوفلاين فوراً */
   if(u.origin!==location.origin){
@@ -25,7 +48,7 @@ self.addEventListener("fetch",e=>{const r=e.request;const u=new URL(r.url);if(r.
     e.respondWith(caches.match(r).then(hit=>hit||update).then(res=>res||Response.error()));
     return;
   }
-  e.respondWith(fetch(r).then(res=>{if(res.ok){const cp=res.clone();caches.open(C).then(c=>c.put(r,cp)).catch(()=>{})}return res}).catch(()=>caches.match(r).then(m=>m||caches.match("index.html").then(x=>x||caches.match("./")))))});
+  e.respondWith(fetch(r).then(res=>{if(res.ok){const cp=res.clone();caches.open(C).then(c=>putSafe(c,r,cp)).catch(()=>{})}return res}).catch(()=>caches.match(r).then(m=>m||caches.match("index.html").then(x=>x||caches.match("./")))))});
 self.addEventListener("push",e=>{let d={};try{d=e.data.json()}catch(x){d={title:"منظومة السلامة",body:e.data&&e.data.text()}}
   e.waitUntil((async()=>{
     await self.registration.showNotification(d.title||"منظومة السلامة",{body:d.body||"",icon:"icon-192.png",badge:"icon-192.png",tag:d.tag||("hse-"+Date.now()),dir:"rtl",lang:"ar",data:{url:d.url||"./"},renotify:true,requireInteraction:true,silent:false,timestamp:Date.now(),vibrate:[500,120,500,120,500,120,900],actions:[{action:"open",title:"فتح"}]});

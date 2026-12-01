@@ -1,4 +1,16 @@
-<!doctype html><html lang="ar" dir="rtl" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta http-equiv="Content-Language" content="ar"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#032F22"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="منظومة السلامة"><meta name="apple-mobile-web-app-status-bar-style" content="default"><title>منظومة السلامة HSE</title>
+<!doctype html><html lang="ar" dir="rtl" translate="no" class="notranslate"><head><meta charset="utf-8"><script>
+/* 8.9.227 — شبكة أمان: لو الصفحة اتقطعت وهي بتتحمّل (كاش الـService Worker بايظ)،
+   بنفضّي الكاش ونعيد التحميل مرة واحدة بس بدل ما تفضل واقفة على «جاري التحميل». */
+(function(){var KEY="hse_sw_fix";setTimeout(function(){
+  if(window.__APP_BOOTED)return;
+  try{if(sessionStorage.getItem(KEY))return;sessionStorage.setItem(KEY,"1")}catch(e){}
+  (async function(){
+    try{var R=await navigator.serviceWorker.getRegistrations();for(var i=0;i<R.length;i++)await R[i].unregister()}catch(e){}
+    try{var K=await caches.keys();for(var j=0;j<K.length;j++)await caches.delete(K[j])}catch(e){}
+    location.reload();
+  })();
+},20000);})();
+</script><meta name="google" content="notranslate"><meta http-equiv="Content-Language" content="ar"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#032F22"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="منظومة السلامة"><meta name="apple-mobile-web-app-status-bar-style" content="default"><title>منظومة السلامة HSE</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@500;600;700&family=IBM+Plex+Mono:wght@500&family=Amiri:wght@400;700&family=Scheherazade+New:wght@400;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Aref+Ruqaa:wght@400;700&display=swap">
@@ -2298,7 +2310,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.226";
+const APP_VER="8.9.227";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -15265,7 +15277,8 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
         <label style="display:flex;align-items:center;gap:5px;font-size:12px"><input type="checkbox" id="vaVoice" ${vaSpeakOn()?"checked":""}> يرد عليا بصوت</label>
       </div>
       ${chips}
-      <p class="muted" style="font-size:11.5px;margin:12px 0 0">الصوت بيتحوّل لنص بخدمة المتصفح (محتاجة إنترنت)، والفهم والتنفيذ بيحصلوا جوه المنظومة. مفيش بيانات بتتبعت لأي جهة تانية.</p>
+      <p class="muted" style="font-size:11.5px;margin:10px 0 0">✍ <b>إملاء النماذج</b>: افتح أي نموذج ودوس على خانة الكتابة — هيطلع شريط صغير فوق فيه ميكروفون. املي وهو بيكتب. أوامر: «سطر جديد» · «فاصلة» · «نقطة» · «امسح الكل» · «خلاص». وعلّم «التالي» عشان ينتقل للخانة اللي بعدها لوحده.</p>
+      <p class="muted" style="font-size:11.5px;margin:8px 0 0">الصوت بيتحوّل لنص بخدمة المتصفح (محتاجة إنترنت)، والفهم والتنفيذ بيحصلوا جوه المنظومة. مفيش بيانات بتتبعت لأي جهة تانية.</p>
     `,null,null);
     LAST=null;LISTEN=false;
     const m=$$("vaMic");if(m)m.onclick=vaListen;
@@ -15276,6 +15289,139 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
     vaRender();
     if(SR)setTimeout(vaListen,350);
   };
+
+  /* ============================================================
+     8.9.227 — الإملاء الصوتي في النماذج
+     أول ما تدوس على أي خانة كتابة جوه نموذج، بيطلع شريط صغير فوق:
+     تدوس الميكروفون وتملي، والكلام بينزل في الخانة نفسها.
+     أوامر وانت بتملي: «سطر جديد» · «فاصلة» · «نقطة» · «امسح الكل» · «خلاص».
+     ============================================================ */
+  let DREC=null,DON=false,DEL=null,DBASE="",DFIN="",DNEXT=false;
+
+  const dictOK=el=>{
+    if(!el||el.disabled||el.readOnly)return false;
+    const tag=(el.tagName||"").toLowerCase();
+    if(tag==="textarea")return true;
+    if(tag!=="input")return false;
+    const t=(el.type||"text").toLowerCase();
+    return ["text","search","tel",""].includes(t);
+  };
+  function dictLabel(el){
+    try{
+      const f=el.closest(".field,.rwF");
+      const l=(f&&f.querySelector("label"))||(el.id&&document.querySelector(`label[for="${CSS.escape(el.id)}"]`));
+      return (l&&l.textContent.trim())||el.getAttribute("aria-label")||el.placeholder||"الخانة دي";
+    }catch(e){return "الخانة دي"}
+  }
+  /* الحقول اللي بعدها في نفس النموذج — للانتقال التلقائي */
+  function dictNextEl(el){
+    try{
+      const root=el.closest("form,#overlayRoot")||document;
+      const all=[...root.querySelectorAll("input,textarea")].filter(x=>dictOK(x)&&x.offsetParent!==null);
+      const i=all.indexOf(el);
+      return i>=0&&i<all.length-1?all[i+1]:null;
+    }catch(e){return null}
+  }
+  const DICT_FIX=[
+    [["سطر جديد","سطر تاني","سطر تالي"],"\n"],
+    [["فاصلة","فاصله"],"، "],
+    [["نقطة","نقطه"],". "],
+    [["علامة استفهام","علامه استفهام"],"؟ "],
+    [["نقطتين"],": "],
+    [["شرطة","شرطه"]," — "]
+  ];
+  function dictClean(txt){
+    let out=String(txt||"");
+    for(const [K,v] of DICT_FIX)for(const k of K){
+      const re=new RegExp("(^|\\s)"+k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"(\\s|$)","g");
+      out=out.replace(re,v);
+    }
+    return out.replace(/[ \t]{2,}/g," ");
+  }
+  function dictSet(txt){
+    if(!DEL)return;
+    DEL.value=txt;
+    try{DEL.dispatchEvent(new Event("input",{bubbles:true}))}catch(e){}
+  }
+  function dictBar(){
+    let b=$$("vaDict");
+    if(!b){
+      b=document.createElement("div");b.id="vaDict";
+      b.style.cssText="position:fixed;z-index:9990;top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);"+
+        "display:none;align-items:center;gap:8px;background:var(--ink,#111);color:var(--bg,#fff);"+
+        "padding:6px 8px 6px 12px;border-radius:999px;box-shadow:0 10px 28px -12px rgba(0,0,0,.6);direction:rtl;max-width:94vw";
+      b.innerHTML=`<button type="button" id="vaDictMic" style="width:30px;height:30px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:15px;cursor:pointer">🎙</button>
+        <span id="vaDictTx" style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw"></span>
+        <label style="font-size:11px;display:flex;align-items:center;gap:4px;cursor:pointer;opacity:.85"><input type="checkbox" id="vaDictNx"> التالي</label>
+        <button type="button" id="vaDictX" style="border:0;background:none;color:inherit;font-size:15px;cursor:pointer;opacity:.7">✕</button>`;
+      document.body.appendChild(b);
+      b.addEventListener("mousedown",e=>e.preventDefault());
+      b.addEventListener("touchstart",e=>{if(e.target.id!=="vaDictNx")e.preventDefault()},{passive:false});
+      $$("vaDictMic").onclick=dictToggle;
+      $$("vaDictX").onclick=()=>{dictStop();b.style.display="none";DEL=null};
+      $$("vaDictNx").onchange=e=>{DNEXT=e.target.checked};
+    }
+    return b;
+  }
+  function dictShow(el){
+    if(!SR)return;
+    DEL=el;const b=dictBar();
+    $$("vaDictTx").textContent=(DON?"بسمعك… ":"إملاء: ")+dictLabel(el);
+    b.style.display="flex";
+  }
+  function dictSync(){
+    const m=$$("vaDictMic"),t=$$("vaDictTx");if(!m)return;
+    m.textContent=DON?"⏹":"🎙";
+    m.style.background=DON?"var(--bad)":"var(--accent)";
+    if(t&&DEL)t.textContent=(DON?"بسمعك… ":"إملاء: ")+dictLabel(DEL);
+  }
+  function dictStop(){DON=false;try{DREC&&DREC.stop()}catch(e){}dictSync()}
+  function dictToggle(){
+    if(!SR){toast("المتصفح ده مش بيدعم الإملاء الصوتي");return}
+    if(DON){dictStop();return}
+    if(!DEL)return;
+    try{
+      DBASE=DEL.value?DEL.value.replace(/\s*$/,"")+" ":"";DFIN="";
+      DREC=new SR();DREC.lang="ar-EG";DREC.interimResults=true;DREC.continuous=true;DREC.maxAlternatives=1;
+      DREC.onstart=()=>{DON=true;dictSync()};
+      DREC.onend=()=>{if(DON){try{DREC.start();return}catch(e){}}DON=false;dictSync()};
+      DREC.onerror=e=>{DON=false;dictSync();
+        const t=$$("vaDictTx");if(t)t.textContent={"not-allowed":"اسمح بالميكروفون الأول","network":"محتاج إنترنت"}[e.error]||("مشكلة: "+e.error)};
+      DREC.onresult=ev=>{
+        let itm="";
+        for(let i=ev.resultIndex;i<ev.results.length;i++){
+          const r=ev.results[i],tx=r[0].transcript;
+          if(r.isFinal){
+            const n=vaNorm(tx);
+            if(/\b(خلاص|كفايه|كفاية|توقف|اقفل)\b/.test(" "+n+" ")){dictStop();return}
+            if(/\b(امسح الكل|امسح كله|فضي الخانه)\b/.test(" "+n+" ")){DBASE="";DFIN="";dictSet("");continue}
+            DFIN+=dictClean(tx)+" ";
+          }else itm+=tx;
+        }
+        dictSet((DBASE+DFIN+itm).replace(/\s+\n/g,"\n").trimStart());
+        if(DNEXT&&DFIN.trim()){
+          const nx=dictNextEl(DEL);
+          if(nx){clearTimeout(window.__dnx);window.__dnx=setTimeout(()=>{
+            if(!DON)return;dictStop();nx.focus();dictShow(nx);
+          },1400)}
+        }
+      };
+      DREC.start();
+    }catch(e){toast("مقدرتش أشغّل الإملاء")}
+  }
+  document.addEventListener("focusin",e=>{
+    const el=e.target;
+    try{if(!(typeof ME!=="undefined"&&ME&&ME.id))return}catch(err){return}
+    if(dictOK(el)&&el.closest("#overlayRoot,form")){if(el!==DEL)dictStop();dictShow(el)}
+  });
+  document.addEventListener("focusout",e=>{
+    setTimeout(()=>{
+      const a=document.activeElement;
+      if(DON)return;
+      if(!a||!dictOK(a)){const b=$$("vaDict");if(b)b.style.display="none";DEL=null}
+    },180);
+  });
+  window.vaDictate=()=>{const a=document.activeElement;if(dictOK(a)){dictShow(a);dictToggle()}else toast("دوس على الخانة اللي عايز تمليها الأول")};
 
   /* ---------- الزرار العائم ---------- */
   function vaFab(){
@@ -15301,6 +15447,7 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
   window.vaFab=vaFab;
 })();
 </script>
+<script>window.__APP_BOOTED=1;try{sessionStorage.removeItem("hse_sw_fix")}catch(e){}</script>
 </body></html>
 
 
