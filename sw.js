@@ -1,9 +1,5 @@
 /* network-first service worker + daily push reminders */
-<<<<<<< HEAD
 const C="hse-v324";
-=======
-const C="hse-v323";
->>>>>>> fa4d4417e8279b1ae934d585d48a19fd0921d4ac
 /* الملفات اللي لازم تكون متخزنة عشان المنظومة تفتح وانت مفيش نت */
 const SHELL=["./","index.html","supa.js","forms.json","forms-index.json","manifest.json","icon-180.png","icon-192.png","icon-512.png","icon.svg","brand-sanad-mark.svg","brand-sanad.svg","rep-logo.png"];
 const CDN=["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js",
