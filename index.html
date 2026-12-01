@@ -846,7 +846,7 @@ async function write(fn, okMsg){
     else if(c==="read_only"){toast("الجلسة انتهت — سجّل خروج وادخل من جديد")}
     else if(c==="duplicate_record"){toast("تم رفض الحفظ: السجل مطابق لسجل موجود بالفعل")}
     else if(c==="quota_exceeded"){toast("المساحة اتملت، امسح بيانات قديمة")}
-    else toast("الحفظ فشل، جرّب تاني");
+    else toast(e&&e.showMsg&&e.message?e.message:"الحفظ فشل، جرّب تاني");  /* 8.9.218: لو الرسالة متجهزة للعرض، نوريها بدل كلام عام */
     try{errLogPush(e,okMsg)}catch(x){}
     console.error(e);return false
   }
@@ -2298,7 +2298,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.217";
+const APP_VER="8.9.218";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -6618,7 +6618,9 @@ async function selfAttWrite(d,eid,recs){
    catch(e){if(e&&e.code)throw e}}
   await db.doc("attendance/"+d).set({date:d,records:recs,updatedAt:Date.now()})
 }
-async function homeConfirmAttendance(date,force){const mid=myEmpId(),e=emp(mid),d=date||today();if(d!==today()){toast("تأكيد الحضور الذاتي متاح لتاريخ اليوم فقط");return}if(!ME.id||!e||!hseTeam().some(x=>x.id===e.id)){toast("الحساب غير مرتبط بموظف في فريق السلامة");return}toast("بنحدد موقعك…");const G=await geoTry(),loc=G.loc;if(!loc&&!force){attNoLoc(d,G.err);return}const old=attDoc(d)?.records||{},recs={...old,[e.id]:{...(old[e.id]||{}),s:attLateNow()?"l":"p",selfConfirmed:true,selfConfirmedBy:ME.id,selfConfirmedAt:Date.now(),loc:loc||null}};write(()=>selfAttWrite(d,e.id,recs),"اتأكد حضورك بنجاح").then(ok=>{if(ok){const local=attDoc(d);if(local)local.records=recs;else S.att.push({id:d,date:d,records:recs});const admins=(S.profiles||[]).filter(p=>p.role==="admin").map(p=>p.id);if(admins.length)notifyUsers(admins,"✔ تأكيد حضور",`${e.name} أكد حضوره يوم ${fmtDate(d)} — ${locStatus(loc).t}${loc?` https://maps.google.com/?q=${loc.lat},${loc.lng}`:""}`,"?go=team");homeFillAttendance();try{refresh()}catch(x){}}})}
+async function homeConfirmAttendance(date,force){const mid=myEmpId(),e=emp(mid),d=date||today();if(d!==today()){toast("تأكيد الحضور الذاتي متاح لتاريخ اليوم فقط");return}if(!ME.id||!e||!hseTeam().some(x=>x.id===e.id)){toast("الحساب غير مرتبط بموظف في فريق السلامة");return}toast("بنحدد موقعك…");const G=await geoTry(),loc=G.loc;if(!loc&&!force){attNoLoc(d,G.err);return}const old=attDoc(d)?.records||{},recs={...old,[e.id]:{...(old[e.id]||{}),s:attLateNow()?"l":"p",selfConfirmed:true,selfConfirmedBy:ME.id,selfConfirmedAt:Date.now(),loc:loc||null}};write(async()=>{try{await selfAttWrite(d,e.id,recs)}catch(err){
+    const m=String(err&&err.message||err||"");console.error("attendance",err);
+    throw Object.assign(new Error(err&&err.code==="permission_denied"?("حسابك مش مسموح له يسجّل حضور — كلّم الأدمن"+(m?" ("+m.slice(0,80)+")":"")):(m?("فشل التسجيل: "+m.slice(0,110)):"فشل التسجيل")),{showMsg:true})}},"اتأكد حضورك بنجاح").then(ok=>{if(ok){const local=attDoc(d);if(local)local.records=recs;else S.att.push({id:d,date:d,records:recs});const admins=(S.profiles||[]).filter(p=>p.role==="admin").map(p=>p.id);if(admins.length)notifyUsers(admins,"✔ تأكيد حضور",`${e.name} أكد حضوره يوم ${fmtDate(d)} — ${locStatus(loc).t}${loc?` https://maps.google.com/?q=${loc.lat},${loc.lng}`:""}`,"?go=team");homeFillAttendance();try{refresh()}catch(x){}}})}
 /* 8.9.64: لو الموقع فشل ما بنسجّلش حضور بدون موقع بصمت — بنقول السبب ونسيب الاختيار */
 /* 8.9.102: التأخير = تأكيد الحضور بعد ميعاد البدء (افتراضي 09:00، يتغيّر من localStorage hse.lateAfter) */
 function attLateAfter(){try{return localStorage.getItem("hse.lateAfter")||"09:00"}catch(e){return"09:00"}}
@@ -14517,7 +14519,9 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
     try{if(typeof faAll==="function"){const L=faAll(),t=today();faTotal=L.length;faToday=L.filter(r=>r.date===t).length}}catch(e){}
     const T=[];
     if(myE)T.push({f:"day",i:"att",t:"✔ أنا حاضر",d:"سجّل حضورك دلوقتي — بالوقت والموقع",fn:"homeConfirmAttendance(today())"});
-    if(canFA)T.push({f:"day",i:"box",t:"إذن صرف مهمات",d:"صرف مهمات وقاية لعامل",fn:"issueForm()"});
+    /* 8.9.218: إذن الصرف للأدمن وأخصائي السلامة بس */
+    const canIssue=(()=>{try{return can("sys.admin")||myRole()==="hse"}catch(e){return false}})();
+    if(canIssue)T.push({f:"day",i:"box",t:"إذن صرف مهمات",d:"صرف مهمات وقاية لعامل",fn:"issueForm()"});
     if(canFA)T.push({f:"emg",i:"fa",t:"حالة إسعاف أولية",d:"إصابة بسيطة اتعالجت في الموقع",fn:"faForm()",n:faToday||""});
     if(ed("forms")){
       if(!mon)T.push({f:"emg",i:"inc",t:"حادث أو حادث وشيك",d:"إصابة أو حاجة كانت هتوقع",fn:"recordForm('F-HSE-03-01')"});
