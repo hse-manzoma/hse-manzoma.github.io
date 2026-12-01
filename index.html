@@ -2298,7 +2298,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.224";
+const APP_VER="8.9.225";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -14894,6 +14894,122 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
       const v=(TTS.getVoices()||[]).find(x=>/^ar/i.test(x.lang));if(v)u.voice=v;TTS.speak(u)}catch(e){}
   }
 
+  /* ===== 8.9.225: وصول لأسماء الناس والمعدات والمقاولين والتصاريح والملفات =====
+     المطابقة بتتم على مرحلتين: بحث حرفي سريع بمحرك المنظومة (gsSearch)،
+     وبعدين — لو مرجّعش حاجة — مطابقة صوتية تقريبية للأسماء، لأن التعرّف على
+     الصوت بيخلط حروف زي س/ص و ت/ط و ق/ك، وبيقطّع الأسماء الطويلة. */
+  function vaPhon(s){
+    return vaNorm(s)
+      .replace(/[ثص]/g,"س").replace(/[ذظ]/g,"ز").replace(/ض/g,"د").replace(/ط/g,"ت")
+      .replace(/ق/g,"ك").replace(/[چژ]/g,"ج").replace(/[ـ]/g,"")
+      .replace(/(.)\1+/g,"$1");
+  }
+  function vaBi(s){const a=[];for(let i=0;i<s.length-1;i++)a.push(s.slice(i,i+2));return a}
+  function vaSim(a,b){
+    a=vaPhon(a);b=vaPhon(b);
+    if(!a||!b)return 0;
+    if(a===b)return 1;
+    if(a.length>2&&b.includes(a))return .95;
+    if(b.length>2&&a.includes(b))return .9;
+    const A=vaBi(a),B=vaBi(b);if(!A.length||!B.length)return 0;
+    const m=new Map();for(const x of B)m.set(x,(m.get(x)||0)+1);
+    let hit=0;for(const x of A){const c=m.get(x)||0;if(c>0){hit++;m.set(x,c-1)}}
+    return 2*hit/(A.length+B.length);
+  }
+  /* نسخة صارمة بدون اختصار الاحتواء — للأوامر بس، عشان «مفهوم» ماتتحسبش «هوم» */
+  function vaSimS(a,b){
+    a=vaPhon(a);b=vaPhon(b);
+    if(!a||!b)return 0;
+    if(a===b)return 1;
+    if(Math.abs(a.length-b.length)>3)return 0;
+    const A=vaBi(a),B=vaBi(b);if(!A.length||!B.length)return 0;
+    const m=new Map();for(const x of B)m.set(x,(m.get(x)||0)+1);
+    let hit=0;for(const x of A){const c=m.get(x)||0;if(c>0){hit++;m.set(x,c-1)}}
+    return 2*hit/(A.length+B.length);
+  }
+  function vaNameScore(q,name){
+    const Q=vaPhon(q).split(" ").filter(w=>w.length>1);
+    const N=vaPhon(name).split(" ").filter(Boolean);
+    if(!Q.length||!N.length)return 0;
+    let tot=0;
+    for(const w of Q){let b=0;for(const t of N){const v=vaSim(w,t);if(v>b)b=v}tot+=b}
+    return tot/Q.length;
+  }
+
+  /* كلمات بنشيلها عشان نوصل لاسم الكيان نفسه */
+  const VA_STOP=new Set(("هات هاتلي جيب جيبلي وريني ورني ورينى دور دورلي ابحث بحث عن عايز عاوز محتاج "+
+    "افتح اعرض اظهر لي ليا من في فى علي على مع بتاع بتاعت الخاص خاص ده دي يا ريت لو سمحت "+
+    "ملف ملفات بيانات كارت معلومات تفاصيل صفحه رقم كود اسم السيد المهندس الاستاذ العامل الموظف المستخدم").split(" ").filter(Boolean).map(vaNorm));
+  function vaQuery(raw){
+    return vaNorm(raw).split(" ").filter(w=>w&&!VA_STOP.has(w)).join(" ").trim();
+  }
+
+  /* بحث تقريبي على الكيانات اللي ليها أسماء/أكواد (مش على كل السجلات عشان السرعة) */
+  function vaFuzzy(q){
+    const G=[],TH=.72,cap=6;
+    const can=t=>{try{return typeof gsCan==="function"?gsCan(t):okTab(t)}catch(e){return okTab(t)}};
+    const push=(title,rows)=>{if(rows.length)G.push({title,rows:rows.sort((a,b)=>b._s-a._s).slice(0,cap),more:Math.max(0,rows.length-cap)})};
+    const esc2=v=>String(v==null?"":v).replace(/'/g,"\\'");
+    if(can("team")||can("manpower")){
+      push("👥 الأشخاص",(S.employees||[]).filter(e=>e&&e.active!==false).map(e=>{
+        const s=Math.max(vaNameScore(q,e.name||""),vaSim(q,e.code||""));
+        if(s<TH)return null;
+        const p=(S.profiles||[]).find(x=>x.emp_id===e.id);
+        return {_s:s,t:e.name||"",s:[e.job,e.code].filter(Boolean).join(" · "),
+          go:p?`gsGo("flOpen('${esc2(p.id)}','all')")`:`gsGo("show('team')")`};
+      }).filter(Boolean));
+    }
+    if(can("contractors")){
+      push("🏗️ المقاولون",(S.contractors||[]).map(c=>{
+        const s=vaNameScore(q,c.name||"");if(s<TH)return null;
+        return {_s:s,t:c.name||"مقاول",s:c.scope||c.trade||"",go:`gsGo("show('contractors')")`};
+      }).filter(Boolean));
+    }
+    if(can("equip")){
+      push("🧯 المعدات",(S.equipment||[]).filter(q2=>q2&&q2.active!==false).map(x=>{
+        const s=Math.max(vaNameScore(q,x.name||""),vaSim(q,x.code||""),vaSim(q,x.serial||""));
+        if(s<TH)return null;
+        return {_s:s,t:[x.name,x.code||x.serial].filter(Boolean).join(" · ")||"معدة",s:x.place||"",
+          go:`gsGo("eqLastCard('${esc2(x.id)}','${esc2(x.kind||"")}')")`};
+      }).filter(Boolean));
+    }
+    if(can("ptw")){
+      push("📋 التصاريح",(S.permits||[]).map(p=>{
+        const s=Math.max(vaSim(q,p.number||""),vaNameScore(q,p.location||""),vaNameScore(q,p.contractor||""));
+        if(s<TH)return null;
+        return {_s:s,t:`تصريح ${p.number||""}`,s:[p.location,(PTW_TYPES[p.type]||{}).ar].filter(Boolean).join(" · "),
+          go:`gsGo("flGoPtw('${esc2(p.id)}')")`};
+      }).filter(Boolean));
+    }
+    if(can("office")||okTab("office")){
+      push("🗂 ملفات مكتب السلامة",(S.office||[]).map(d=>{
+        const s=vaNameScore(q,d.title||"");if(s<TH)return null;
+        return {_s:s,t:d.title||"مستند",s:[d.cat,d.date].filter(Boolean).join(" · "),go:`gsGo("show('office')")`};
+      }).filter(Boolean));
+    }
+    return G;
+  }
+  function vaEntities(q){
+    if(!q||q.length<2)return [];
+    let G=[];
+    try{G=(typeof gsSearch==="function")?gsSearch(q):[]}catch(e){G=[]}
+    if(G.length)return G;
+    try{return vaFuzzy(q)}catch(e){return []}
+  }
+  function vaResultsHTML(G,q){
+    if(!G.length)return `<div class="card" style="margin:0"><b>ملقتش «${esc(q)}»</b>
+      <p class="muted" style="font-size:12.5px;margin:6px 0 0">جرّب جزء من الاسم أو الكود، أو قول «افتح القوى العاملة».</p></div>`;
+    return `<div class="card" style="margin:0;border-inline-start:4px solid var(--accent)">
+      <b>نتايج «${esc(q)}»</b>
+      <div style="margin-top:8px;max-height:46vh;overflow:auto">
+      ${G.map(g=>`<div style="margin-bottom:10px"><div class="muted" style="font-size:11px;font-weight:800;margin-bottom:4px">${g.title}</div>
+        ${g.rows.map(r=>`<button type="button" class="li" style="width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;cursor:pointer;padding:8px 2px"
+          onclick='${String(r.go).replace(/'/g,"&#39;")}'><span class="grow"><b style="font-size:13px">${esc(r.t)}</b>
+          <div class="s">${esc(r.s||"")}</div></span><span class="muted">←</span></button>`).join("")}
+        ${g.more?`<div class="muted" style="font-size:11px;padding:4px 2px">و${g.more} كمان…</div>`:""}</div>`).join("")}
+      </div></div>`;
+  }
+
   /* ---------- أرقام التصاريح ---------- */
   function vaFindPermit(txt){
     const n=vaNorm(txt);
@@ -14956,7 +15072,7 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
     {t:"حسابي",must:[["حسابي","ملفي","بروفايل","بياناتي"]],k:"افتح اعرض",run:()=>vaShow(["ws_me","me"])},
     {t:"الإعدادات",must:[["اعدادات","الاعدادات","الضبط"]],k:"افتح",tab:"settings",run:()=>vaShow(["settings"])},
     {t:"الإشعارات",must:[["اشعار","اشعارات","تنبيه","تنبيهات"]],k:"افتح اعرض مركز",run:()=>{try{notifCenterSheet()}catch(e){toast("مركز الإشعارات مش متاح")}}},
-    {t:"بحث عام",must:[["دور","ابحث","بحث","لاقي","هات"]],k:"عن في المنظومه",run:()=>{try{gsOpen()}catch(e){}}},
+    {t:"بحث في بيانات المنظومة",search:1,must:[["دور","ابحث","بحث","لاقي","هات","جيب","وريني","ورني"]],k:"عن في المنظومه اسم ملف",run:()=>{try{gsOpen()}catch(e){}}},
     /* فتح نماذج (مش بيحفظ حاجة لحد ما تدوس حفظ) */
     {t:"تصريح عمل جديد",must:[["تصريح","تصاريح"],["جديد","اصدر","انشي","اعمل"]],k:"عمل",tab:"ptw",ed:1,run:()=>ptwForm()},
     {t:"طلب فتح تصريح",must:[["تصريح"],["اطلب","طلب"]],k:"فتح",tab:"ptw",ed:1,run:()=>ptwRequestForm()},
@@ -14982,19 +15098,40 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
       run:()=>{try{homeConfirmAttendance(today())}catch(e){toast("تسجيل الحضور مش متاح لحسابك")}}}
   ];
 
+  /* ---------- دردشة خفيفة: عشان التحية ما تتحوّلش لأمر ---------- */
+  const VA_CHAT=[
+    [["ازيك","ازيكم","اخبارك","عامل ايه","عاملين ايه","ايه الاخبار"],"تمام الحمد لله — قوللي تعمل إيه؟"],
+    [["صباح الخير","صباح النور"],"صباح النور — يوم عمل آمن."],
+    [["مساء الخير","مساء النور"],"مساء النور — تحت أمرك."],
+    [["شكرا","متشكر","تسلم","الله يكرمك"],"العفو — تحت أمرك."],
+    [["مين انت","اسمك ايه","انت ايه","بتعمل ايه"],"أنا سَنَد، مساعد منظومة السلامة. قول «إيه المطلوب مني» أو «افتح التصاريح» أو اسم أي حد."],
+    [["سلام عليكم","السلام عليكم"],"وعليكم السلام ورحمة الله."]
+  ];
+  function vaChat(raw){const n=vaNorm(raw);
+    for(const [K,a] of VA_CHAT)for(const k of K)if(n.includes(vaNorm(k)))return a;
+    return null}
+
   /* ---------- المطابقة ---------- */
   function vaMatch(raw){
     const n=vaNorm(raw);
     if(!n)return null;
+    const ch=vaChat(raw);if(ch)return {chat:ch,cmd:{t:"رد",chat:1},text:raw};
+    const toks=n.split(" ").filter(Boolean);
+    /* لو التعرّف على الصوت كتب الكلمة غلط شوية («المقولين» بدل «المقاولين») */
+    const bare=t=>t.replace(/^(وال|بال|فال|لل|ال)/,"");
+    const fuzzyHit=g=>{for(const w of g){const wn=vaNorm(w),wb=bare(wn);
+      for(const t of toks){if(t.length<3)continue;const tb=bare(t);
+        if(vaSimS(t,wn)>=.72||vaSimS(tb,wn)>=.72||vaSimS(tb,wb)>=.72)return w}}return null};
     let best=null;
     for(const c of C){
       if(c.tab&&!okTab(c.tab))continue;
       if(c.ed&&c.tab&&!edTab(c.tab))continue;
       let ok=true,sc=0;
       for(const g of (c.must||[])){
-        const hit=g.find(w=>vaHas(n,w));
+        let hit=g.find(w=>vaHas(n,w)),fz=false;
+        if(!hit){hit=fuzzyHit(g);fz=!!hit}
         if(!hit){ok=false;break}
-        sc+=6+hit.length/4;
+        sc+=(fz?4:6)+hit.length/4;
       }
       if(!ok)continue;
       for(const w of String(c.k||"").split(" ")){
@@ -15008,11 +15145,21 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
   }
 
   /* ---------- الواجهة ---------- */
-  let REC=null,LISTEN=false,LAST=null;
+  let REC=null,LISTEN=false,LAST=null,LASTRAW="";
 
   function vaRender(){
     const box=$$("vaOut");if(!box)return;
-    if(!LAST){box.innerHTML=`<div class="muted" style="font-size:13px;padding:6px 0">قول أمرك أو اكتبه تحت.</div>`;return}
+    const q=vaQuery(LASTRAW||(LAST&&LAST.text)||"");
+    /* أمر بحث صريح ⇒ نتايج من بيانات المنظومة */
+    if(LAST&&LAST.cmd.search){const G=vaEntities(q);box.innerHTML=vaResultsHTML(G,q);
+      vaSay(G.length?"لقيت نتايج":"ملقتش حاجة بالاسم ده");return}
+    /* مفيش أمر ⇒ نجرّب نلاقيه كاسم أو كود في البيانات */
+    if(!LAST){
+      if(q.length>=2){const G=vaEntities(q);box.innerHTML=vaResultsHTML(G,q);
+        if(!G.length)vaSay("مفهمتش، جرّب تاني");return}
+      box.innerHTML=`<div class="muted" style="font-size:13px;padding:6px 0">قول أمرك أو اكتبه تحت — أو قول اسم شخص أو كود معدة أو رقم تصريح.</div>`;return}
+    if(LAST.chat){box.innerHTML=`<div class="card" style="margin:0;border-inline-start:4px solid var(--accent)"><p style="margin:0;font-size:14px">${esc(LAST.chat)}</p></div>`;
+      vaSay(LAST.chat);LAST=null;return}
     const c=LAST.cmd,p=LAST.permit;
     const extra=p?`<div class="muted" style="font-size:12px;margin-top:4px">📄 التصريح: <b>${esc(p.number||"")}</b> · ${esc(p.location||"")}</div>`:"";
     if(c.say){
@@ -15068,8 +15215,8 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
           let best=null;
           for(let i=0;i<ev.results.length;i++){const r=ev.results[i];if(!r.isFinal)continue;
             for(let a=0;a<r.length;a++){const m=vaMatch(r[a].transcript);if(m&&(!best||true)){best=m;break}}}
-          LAST=best;
-          if(!LAST){const s=$$("vaState");if(s)s.textContent="مفهمتش الأمر — جرّب بصيغة تانية أو اختار من القايمة تحت";vaSay("مفهمتش، جرّب تاني")}
+          LASTRAW=(fin||"").trim();LAST=best;
+          if(!LAST){const s=$$("vaState");if(s)s.textContent="بدوّر في بيانات المنظومة…"}
           vaRender();
         }
       };
@@ -15078,8 +15225,8 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
   }
   function vaRun(){
     const t=$$("vaTxt");if(!t)return;
-    LAST=vaMatch(t.value);
-    if(!LAST){const s=$$("vaState");if(s)s.textContent="مفهمتش الأمر — بص على أمثلة الأوامر تحت";}
+    LASTRAW=t.value;LAST=vaMatch(t.value);
+    if(!LAST){const s=$$("vaState");if(s)s.textContent="بدوّر في بيانات المنظومة…"}
     vaRender();
   }
 
@@ -15087,7 +15234,8 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
     const groups=[
       ["🧭 تنقّل",["افتح التصاريح","روح لصفحة اليوم","افتح النماذج","افتح المعدات","افتح المقاولين","افتح التقرير"]],
       ["📝 تسجيل",["اعمل تصريح جديد","اطلب فتح تصريح","بلّغ عن وضع غير آمن","سجّل حادث","سجّل مخالفة","اعمل محاضرة توعية","حالة إسعاف"]],
-      ["❓ استعلام",["إيه المطلوب مني","إيه التصاريح المتأخرة","دوّر على B25"]],
+      ["❓ استعلام",["إيه المطلوب مني","إيه التصاريح المتأخرة"]],
+      ["🔎 أسماء وملفات",["هات ملف محمود سعيد","دوّر على B25","تصريح رقم 98","ملف لجنة السلامة"]],
       ["⚠️ محتاج تأكيد",["أنا حاضر النهارده"]]
     ];
     const chips=groups.map(([h,L])=>`<div style="margin-top:9px"><div class="muted" style="font-size:11px;font-weight:800;margin-bottom:5px">${h}</div>
