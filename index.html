@@ -2310,7 +2310,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.227";
+const APP_VER="8.9.228";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -15423,28 +15423,43 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
   });
   window.vaDictate=()=>{const a=document.activeElement;if(dictOK(a)){dictShow(a);dictToggle()}else toast("دوس على الخانة اللي عايز تمليها الأول")};
 
-  /* ---------- الزرار العائم ---------- */
-  function vaFab(){
-    if($$("vaFab"))return;
-    const b=document.createElement("button");
-    b.id="vaFab";b.type="button";b.title="المساعد الصوتي";b.setAttribute("aria-label","المساعد الصوتي");
-    b.textContent="🎙";
-    b.style.cssText="position:fixed;z-index:50;inset-inline-start:14px;bottom:calc(16px + env(safe-area-inset-bottom,0px));"+
-      "width:50px;height:50px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:21px;cursor:pointer;"+
-      "box-shadow:0 10px 24px -10px rgba(0,0,0,.55);opacity:.92;transition:transform .15s ease";
-    b.onmouseenter=()=>b.style.transform="scale(1.07)";
-    b.onmouseleave=()=>b.style.transform="scale(1)";
-    b.onclick=()=>vaOpen();
-    document.body.appendChild(b);
-    const root=$$("overlayRoot");
-    if(root&&window.MutationObserver){
-      const sync=()=>{b.style.display=root.innerHTML.trim()?"none":"block"};
-      new MutationObserver(sync).observe(root,{childList:true,subtree:true});sync();
-    }
+  /* ---------- زرار المساعد في الهيدر ----------
+     8.9.228: اتشال من تحت (الزرار العائم) واتحط في الهيدر جنب البحث والإشعارات،
+     بشكل مساعد ذكي: حبة بتدرّج لوني + نبضة خفيفة تلفت إنه حاجة مختلفة. */
+  function vaCSS(){
+    if($$("vaBtnCSS"))return;
+    const st=document.createElement("style");st.id="vaBtnCSS";
+    st.textContent=`
+    #vaBtn{display:inline-flex;align-items:center;gap:5px;border:0;color:#fff;font-weight:800;font-size:12.5px;
+      padding:5px 11px;border-radius:999px;cursor:pointer;position:relative;
+      background:linear-gradient(135deg,var(--accent) 0%,color-mix(in srgb,var(--accent) 45%,#7c5cff) 100%);
+      box-shadow:0 4px 14px -7px var(--accent);transition:transform .14s ease,box-shadow .14s ease}
+    #vaBtn:hover{transform:translateY(-1px);box-shadow:0 7px 18px -7px var(--accent)}
+    #vaBtn:active{transform:translateY(0)}
+    #vaBtn .vaIc{font-size:13px;line-height:1}
+    #vaBtn .vaDot{width:6px;height:6px;border-radius:50%;background:#fff;opacity:.9;animation:vaPulse 2.4s ease-in-out infinite}
+    @keyframes vaPulse{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
+    @media(prefers-reduced-motion:reduce){#vaBtn .vaDot{animation:none;opacity:.8}}
+    @media(max-width:560px){#vaBtn .vaTx{display:none}#vaBtn{padding:5px 9px}}`;
+    document.head.appendChild(st);
   }
-  function vaBoot(){try{if(typeof ME!=="undefined"&&ME&&ME.id)vaFab();else setTimeout(vaBoot,1200)}catch(e){setTimeout(vaBoot,1500)}}
+  function vaMount(){
+    try{
+      if($$("vaBtn")||!(typeof ME!=="undefined"&&ME&&ME.id))return;
+      const anchor=$$("gsBtn")||$$("bellBtn")||$$("meBtn");
+      if(!anchor)return;
+      vaCSS();
+      anchor.insertAdjacentHTML("beforebegin",
+        `<button type="button" id="vaBtn" onclick="vaOpen()" title="المساعد الذكي — سَنَد (قول أمرك أو اسم أي حد)" aria-label="المساعد الذكي">
+           <span class="vaIc" aria-hidden="true">🎙</span><span class="vaTx">سَنَد</span><span class="vaDot" aria-hidden="true"></span></button>`);
+      const old=$$("vaFab");if(old)old.remove();
+    }catch(e){}
+  }
+  function vaBoot(){try{if(typeof ME!=="undefined"&&ME&&ME.id){vaMount();if(!$$("vaBtn"))setTimeout(vaBoot,1200)}else setTimeout(vaBoot,1200)}catch(e){setTimeout(vaBoot,1500)}}
   setTimeout(vaBoot,1600);
-  window.vaFab=vaFab;
+  /* الهيدر بيتبني من أول لما الصلاحيات تتطبق — فبنعيد التركيب بعدها */
+  try{if(typeof applyRole==="function"){const _a=applyRole;applyRole=function(){const r=_a.apply(this,arguments);try{vaMount()}catch(e){}return r}}}catch(e){}
+  window.vaMount=vaMount;
 })();
 </script>
 <script>window.__APP_BOOTED=1;try{sessionStorage.removeItem("hse_sw_fix")}catch(e){}</script>
