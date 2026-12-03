@@ -2310,7 +2310,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.228";
+const APP_VER="8.9.229";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -15430,17 +15430,20 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
     if($$("vaBtnCSS"))return;
     const st=document.createElement("style");st.id="vaBtnCSS";
     st.textContent=`
-    #vaBtn{display:inline-flex;align-items:center;gap:5px;border:0;color:#fff;font-weight:800;font-size:12.5px;
-      padding:5px 11px;border-radius:999px;cursor:pointer;position:relative;
-      background:linear-gradient(135deg,var(--accent) 0%,color-mix(in srgb,var(--accent) 45%,#7c5cff) 100%);
-      box-shadow:0 4px 14px -7px var(--accent);transition:transform .14s ease,box-shadow .14s ease}
-    #vaBtn:hover{transform:translateY(-1px);box-shadow:0 7px 18px -7px var(--accent)}
+    #vaBtn{display:inline-flex;align-items:center;gap:6px;border:0;color:#fff;font-weight:800;font-size:12.5px;
+      padding:5px 12px 5px 11px;border-radius:999px;cursor:pointer;position:relative;
+      background:linear-gradient(135deg,#0f8f5e 0%,#3fd99b 100%);
+      box-shadow:0 4px 14px -7px #13a06a;transition:transform .14s ease,box-shadow .14s ease}
+    #vaBtn:hover{transform:translateY(-1px);box-shadow:0 8px 20px -7px #13a06a}
     #vaBtn:active{transform:translateY(0)}
-    #vaBtn .vaIc{font-size:13px;line-height:1}
-    #vaBtn .vaDot{width:6px;height:6px;border-radius:50%;background:#fff;opacity:.9;animation:vaPulse 2.4s ease-in-out infinite}
-    @keyframes vaPulse{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
-    @media(prefers-reduced-motion:reduce){#vaBtn .vaDot{animation:none;opacity:.8}}
-    @media(max-width:560px){#vaBtn .vaTx{display:none}#vaBtn{padding:5px 9px}}`;
+    #vaBtn .vaIc{overflow:visible;flex:0 0 auto}
+    @keyframes vaSonar{0%{transform:scale(.55);opacity:.8}100%{transform:scale(1.45);opacity:0}}
+    #vaBtn .vaR{transform-box:fill-box;transform-origin:center;animation:vaSonar 1.9s ease-out infinite}
+    #vaBtn .vaR+.vaR{animation-delay:.65s}
+    @keyframes vaBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.2px)}}
+    #vaBtn .vaM{transform-box:fill-box;transform-origin:center;animation:vaBob 1.9s ease-in-out infinite}
+    @media(prefers-reduced-motion:reduce){#vaBtn .vaR,#vaBtn .vaM{animation:none}#vaBtn .vaR{opacity:.45;transform:scale(1)}}
+    @media(max-width:560px){#vaBtn .vaTx{display:none}#vaBtn{padding:5px 10px}}`;
     document.head.appendChild(st);
   }
   function vaMount(){
@@ -15451,7 +15454,12 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
       vaCSS();
       anchor.insertAdjacentHTML("beforebegin",
         `<button type="button" id="vaBtn" onclick="vaOpen()" title="المساعد الذكي — سَنَد (قول أمرك أو اسم أي حد)" aria-label="المساعد الذكي">
-           <span class="vaIc" aria-hidden="true">🎙</span><span class="vaTx">سَنَد</span><span class="vaDot" aria-hidden="true"></span></button>`);
+           <svg class="vaIc" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+             <circle class="vaR" cx="12" cy="12" r="10" fill="none" stroke="#fff" stroke-width="1.6"/>
+             <circle class="vaR" cx="12" cy="12" r="10" fill="none" stroke="#fff" stroke-width="1.6"/>
+             <g class="vaM" fill="#fff"><rect x="9.6" y="3.6" width="4.8" height="9.4" rx="2.4"/>
+               <path d="M6.8 11.4a5.2 5.2 0 0 0 10.4 0" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/>
+               <rect x="11.2" y="16.6" width="1.6" height="3.6" rx=".8"/></g></svg><span class="vaTx">سَنَد</span></button>`);
       const old=$$("vaFab");if(old)old.remove();
     }catch(e){}
   }
