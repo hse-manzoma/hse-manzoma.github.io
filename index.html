@@ -2310,7 +2310,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.230";
+const APP_VER="8.9.231";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -6756,13 +6756,6 @@ const myRole=()=>myAccess()?.role||"";
 const profOf=uid=>(S.profiles||[]).find(p=>p.id===uid);
 function allowedTabs(){const b=allowedTabsBase();if(!b)return b;const out=[...b];for(const t of ["me","chat"])if(VIEWS[t]&&!out.includes(t))out.push(t);if(can("follow.manage")){if(VIEWS.follow&&!out.includes("follow"))out.splice(1,0,"follow")}
   for(const t of ["manpower","contractors"])if(VIEWS[t]&&!out.includes(t))out.push(t);return out}
-/* 8.9.230: مراقب السلامة مش بيشوف «السجلات» في القايمة.
-   بنشيل التبويب من التنقل بس — الصلاحية نفسها زي ما هي، فـ«تسجيل سريع»
-   والنماذج والتوقيعات كلها بتفضل شغالة عنده عادي. */
-{const _at=allowedTabs;allowedTabs=function(){
-  const b=_at.apply(this,arguments);
-  try{if(b&&myRole()==="monitor")return b.filter(t=>t!=="forms")}catch(e){}
-  return b};}
 function tabLevel(tb){if(tb==="me"||tb==="chat")return "edit";if(tb==="follow")return can("follow.manage")?"full":"view";const a=myAccess();if(a&&a.role!=="admin"&&(tb==="manpower"||tb==="contractors")&&!a.tabs[tb])return "view";return tabLevelBase(tb)}
 /* engineers & execution supervisors see only violations + unsafe acts/conditions among forms */
 const RESTRICT_FORMS={eng:["F-HSE-07-01","F-HSE-07-03"],sup:["F-HSE-07-01","F-HSE-07-03"]};
@@ -11470,6 +11463,22 @@ const inspForbidden=t=>isMonitor()&&INSP_MON_RE.test(String(t||""));
    if(isMonitor())document.querySelectorAll('#shForm select[name="kind"] option,#shForm select[name="category"] option').forEach(o=>{if(EQ_MON_KINDS.includes(o.value))o.remove()});return r};
  const V=VIEWS.equip,_vf=V.fill;V.fill=function(){if(isMonitor()&&EQ_MON_KINDS.includes(ui.eqKind))ui.eqKind="ext";const r=_vf.apply(this,arguments);
    if(isMonitor())document.querySelectorAll('#eqBody button[onclick*="eqSelect(\'vehicle\')"],#eqBody button[onclick*="eqSelect(\'tower\')"],.eq-quick-nav button[onclick*="eqSelect(\'vehicle\')"],.eq-quick-nav button[onclick*="eqSelect(\'tower\')"]').forEach(b=>b.remove());return r}}
+/* 8.9.231: المراقب مالوش يفتح تصريح ولا يطلبه — قفل على الدالة نفسها،
+   وكنس أي زرار «تصريح جديد / اطلب فتح تصريح» من أي صفحة بعد ما ترسم. */
+{const _pf=ptwForm;ptwForm=function(){if(isMonitor()){toast("فتح التصاريح من اختصاص مشرف السلامة");return}return _pf.apply(this,arguments)};
+ const _pr=ptwRequestForm;ptwRequestForm=function(){if(isMonitor()){toast("طلب التصاريح من اختصاص المشرف أو المهندس");return}return _pr.apply(this,arguments)};}
+/* بنخفي تبويب «السجلات» من القايمة بس — الصلاحية نفسها بتفضل زي ما هي
+   عشان «تسجيل سريع» والنماذج والتوقيعات يفضلوا شغالين عند المراقب. */
+function monSweepPtw(){try{if(!isMonitor())return;
+  document.querySelectorAll('[onclick*="ptwForm("],[onclick*="ptwRequestForm("]').forEach(el=>{el.style.display="none"});
+  document.querySelectorAll('#tabs button[data-tab="forms"],#tabs button[data-tab="office"]').forEach(b=>{b.hidden=true});
+}catch(e){}}
+{const _sh=show;show=function(t){
+   if(isMonitor()&&(t==="forms"||t==="office")){return _sh.call(this,"ws_daily")}
+   const r=_sh.apply(this,arguments);setTimeout(monSweepPtw,0);setTimeout(monSweepPtw,320);return r};
+ const _rf=refresh;refresh=function(){const r=_rf.apply(this,arguments);setTimeout(monSweepPtw,0);return r};
+ if(typeof applyRole==="function"){const _ar=applyRole;applyRole=function(){const r=_ar.apply(this,arguments);try{monSweepPtw()}catch(e){}return r}}}
+
 /* «اليوم» للميداني: اختصارات التسجيل */
 /* 8.9.110: اختيار سريع من قائمة صغيرة (بدل ما كل خيار يبقى زرار لوحده) */
 function quickPick(title,items){window._qp=items.map(x=>x[1]);$("overlayRoot").innerHTML=`<div role="dialog" aria-modal="true" style="position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:16px" onclick="if(event.target===this)$('overlayRoot').innerHTML=''"><section class="card" style="width:min(380px,100%);padding:18px"><h3 style="margin-top:0">${esc(title)}</h3><div style="display:grid;gap:8px">${items.map((x,i)=>`<button type="button" class="btn" style="min-height:46px;justify-content:flex-start" onclick="$('overlayRoot').innerHTML='';eval(window._qp[${i}])">${x[0]}</button>`).join("")}</div></section></div>`}
@@ -13861,7 +13870,7 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
 /* ============ 8.9.176 · سجل الإسعافات الأولية + اختصارات صفحة «اليوم» ============
    متاح للأدمن وأخصائي السلامة ومشرف السلامة والمشرف/مهندس الموقع والأوفيسر. */
 (function(){
-  const FA_ROLES=["admin","hse","hsesup","sup","officer"];
+  const FA_ROLES=["admin","hse","hsesup","sup","officer","monitor"] /* 8.9.231: المراقب بيحرّر إسعاف أولي */;
   window.faCan=()=>myAccess()?.role==="admin"||FA_ROLES.includes(myRole());
   const FA_TYPE={cut:"جرح / خدش",bruise:"كدمة / ارتطام",burn:"حرق",eye:"جسم غريب بالعين",sprain:"التواء / شد عضلي",heat:"إجهاد حراري",faint:"إغماء / دوخة",bite:"لدغة / قرصة",chem:"ملامسة مادة كيميائية",other:"أخرى"};
   const FA_OUT={back:"رجع للعمل",rest:"راحة في الموقع",clinic:"تحويل لعيادة / مستشفى"};
@@ -14683,7 +14692,8 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
     if(canIssue)T.push({f:"day",i:"box",t:"إذن صرف مهمات",d:"صرف مهمات وقاية لعامل",fn:"issueForm()"});
     if(canFA)T.push({f:"emg",i:"fa",t:"حالة إسعاف أولية",d:"إصابة بسيطة اتعالجت في الموقع",fn:"faForm()",n:faToday||""});
     if(ed("forms")){
-      if(!mon)T.push({f:"emg",i:"inc",t:"حادث أو حادث وشيك",d:"إصابة أو حاجة كانت هتوقع",fn:"recordForm('F-HSE-03-01')"});
+      /* 8.9.231: المراقب بقى يبلّغ عن حادث (المخالفة لسه مش من صلاحيته) */
+      T.push({f:"emg",i:"inc",t:"أبلغ عن حادث",d:"إصابة أو حاجة كانت هتوقع",fn:"recordForm('F-HSE-03-01')"});
       T.push({f:"obs",i:"haz",t:"ظرف أو تصرف غير آمن",d:"بلّغ عن خطر شوفته قبل ما يحصل حادث",fn:"recordForm('F-HSE-07-03')"});
       if(!mon)T.push({f:"obs",i:"vio",t:"مخالفة",d:"على عمالة ذاتية أو مقاول",fn:"quickPick('مخالفة على',[['👷 القوى العاملة الذاتية','homeSelfViolation()'],['🏗 القوى العاملة (مقاول)','homeContractorViolation()']])"});
       T.push({f:"awr",i:"lec",t:"محاضرة توعية",d:"TBT · توعية بنشاط · محاضرة أولية",fn:"quickPick('محاضرة',[['🎯 توعية بنشاط (من الريسك)','tbtFromRA()'],['🎓 محاضرة توعية (TBT)',&quot;recordForm('F-HSE-24-02')&quot;],['🎓 محاضرة سلامة أولية (Induction)',&quot;recordForm('F-HSE-24-01')&quot;]])"});
@@ -14691,7 +14701,7 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
     if(ed("ptw")&&!mon)T.push({f:"ptw",i:"ptw",t:"اطلب فتح تصريح",d:"بيروح للمشرف ومسؤول السلامة",fn:"ptwRequestForm()"});
     if(has("equip"))T.push({f:"ptw",i:"eq",t:"افحص معدة",d:"قائمة فحص المعدات والمهمات",fn:"show('inspection')"});
     if(myEmpId())T.push({f:"sys",i:"req",t:"طلباتي",d:"إجازة · إذن · تكليف · مأمورية",fn:"quickPick('طلب لنفسي فقط',[['🏖 طلب إجازة','leaveReqForm()'],['⏱ طلب إذن',&quot;dutyReqForm('perm')&quot;],['📌 طلب تكليف',&quot;dutyReqForm('one')&quot;],['🚗 طلب مأمورية',&quot;dutyReqForm('mission')&quot;]])"});
-    if(canFA)T.push({f:"sys",i:"log",t:"سجل الإسعافات",d:"كل الحالات المسجّلة",fn:"faSheet()",n:faTotal||""});
+    if(canFA&&!mon)T.push({f:"sys",i:"log",t:"سجل الإسعافات",d:"كل الحالات المسجّلة",fn:"faSheet()",n:faTotal||""});
     if(!T.length)return "";
     /* 8.9.223: شبكة واحدة مرصوصة (4 في الصف) بدل 6 مجموعات نص صفوفها فاضية — والتصنيف بقى دليل ألوان */
     const ordered=QA_ORDER.flatMap(f=>T.filter(x=>x.f===f));
