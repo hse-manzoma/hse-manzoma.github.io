@@ -2310,7 +2310,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.231";
+const APP_VER="8.9.232";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -14242,6 +14242,9 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
   function execWsOn(pid){const m=execWsMap();if(m[pid]===true)return true;if(m[pid]===false)return false;return execAuto(pid)}
   window.execWsOn=execWsOn;window.execAuto=execAuto;
   function isExecPersona(){
+    /* 8.9.232: مراقب السلامة مالوش دعوة بمساحة التنفيذ (تصاريح وفلاتر تصاريح)،
+       حتى لو الأدمن ظبّطه «صفحتين» بالغلط — صفحته هي صفحة التسجيل السريع. */
+    try{if(typeof isMonitor==="function"&&isMonitor())return false}catch(e){}
     try{const P=myProfile();return !!P&&P.role!=="admin"&&execWsOn(P.id)}catch(e){return false}
   }
   window.isExecPersona=isExecPersona;
@@ -14709,7 +14712,7 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
       .map(f=>`<span class="qa-lg" style="--c:var(--qa-${f})"><i></i>${esc(QA_FAM[f])}</span>`).join("");
     return `<div class="card" style="margin-bottom:14px">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <h3 style="margin:0" class="grow">⚡ تسجيل سريع</h3>
+        <h3 style="margin:0" class="grow">${mon?"🚀 ابدأ شغلك":"⚡ تسجيل سريع"}</h3>
         <span class="muted" style="font-size:12px">دوس على اللي محتاجه</span>
       </div>
       <div class="qa-lgs">${legend}</div>
