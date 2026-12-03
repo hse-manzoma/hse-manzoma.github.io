@@ -2310,7 +2310,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.229";
+const APP_VER="8.9.230";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -6756,6 +6756,13 @@ const myRole=()=>myAccess()?.role||"";
 const profOf=uid=>(S.profiles||[]).find(p=>p.id===uid);
 function allowedTabs(){const b=allowedTabsBase();if(!b)return b;const out=[...b];for(const t of ["me","chat"])if(VIEWS[t]&&!out.includes(t))out.push(t);if(can("follow.manage")){if(VIEWS.follow&&!out.includes("follow"))out.splice(1,0,"follow")}
   for(const t of ["manpower","contractors"])if(VIEWS[t]&&!out.includes(t))out.push(t);return out}
+/* 8.9.230: مراقب السلامة مش بيشوف «السجلات» في القايمة.
+   بنشيل التبويب من التنقل بس — الصلاحية نفسها زي ما هي، فـ«تسجيل سريع»
+   والنماذج والتوقيعات كلها بتفضل شغالة عنده عادي. */
+{const _at=allowedTabs;allowedTabs=function(){
+  const b=_at.apply(this,arguments);
+  try{if(b&&myRole()==="monitor")return b.filter(t=>t!=="forms")}catch(e){}
+  return b};}
 function tabLevel(tb){if(tb==="me"||tb==="chat")return "edit";if(tb==="follow")return can("follow.manage")?"full":"view";const a=myAccess();if(a&&a.role!=="admin"&&(tb==="manpower"||tb==="contractors")&&!a.tabs[tb])return "view";return tabLevelBase(tb)}
 /* engineers & execution supervisors see only violations + unsafe acts/conditions among forms */
 const RESTRICT_FORMS={eng:["F-HSE-07-01","F-HSE-07-03"],sup:["F-HSE-07-01","F-HSE-07-03"]};
@@ -10276,7 +10283,7 @@ const WS_BY_PERSONA={
   exec:["ws_exec","ws_perf","ws_archive","ws_store"]
 };
 /* صفحة تظهر فقط لو فيها شريحة واحدة على الأقل مسموح بيها */
-function wsPages(){ const L=(myRole()==="officer"&&WS_DEF.ws_mine)?WS_OFFICER_PAGES:(myRole()==="monitor"&&WS_DEF.ws_mon)?["ws_daily","ws_mon","ws_me"]:(WS_BY_PERSONA[wsPersona()]||WS_BY_PERSONA.field);
+function wsPages(){ const L=(myRole()==="officer"&&WS_DEF.ws_mine)?WS_OFFICER_PAGES:(myRole()==="monitor"&&WS_DEF.ws_mon)?["ws_daily","ws_me"]/* 8.9.230: صفحة «سجلاتي» اتشالت من مراقب السلامة */:(WS_BY_PERSONA[wsPersona()]||WS_BY_PERSONA.field);
   return L.filter(k=>WS_DEF[k]&&wsSubs(k).length>0); }
 /* الشرائح المسموح بيها داخل صفحة.
    لو الصلاحيات لسه ما اتحمّلتش (allowedTabsBase=null) مابنفلترش،
