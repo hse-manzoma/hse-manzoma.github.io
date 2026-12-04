@@ -703,6 +703,11 @@ details.more .morebox .btn{width:100%;justify-content:flex-start}
 .dpage .stamp{display:inline-block;border:1.5px solid #1f4f8f;color:#1f4f8f;border-radius:4px;padding:.5mm 2mm;font-size:8.5pt;font-weight:700}
 
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* 8.9.235: لوحة التوقيع كانت بترتفع بنسبة العرض (٩٨px على الهاتف) — دلوقتي نص الشاشة */
+.sigPad{width:100%;display:block;cursor:crosshair;height:clamp(260px,54vh,440px);
+        touch-action:none;background:#fff;border-radius:10px}
+@media(min-width:760px){.sigPad{height:clamp(240px,44vh,340px)}}
+@media(max-height:520px){.sigPad{height:clamp(180px,62vh,300px)}}
 </style>
 
 <div id="app">
@@ -1853,7 +1858,7 @@ const actMine=a=>{if(!ownScope())return true;const me=myEmpId();if(me&&a.ownerId
   const r=a.recId?S.records.find(x=>x.id===a.recId):null;return !!(r&&mineRec(r))};
 /* السجل نفسه: يظهر للمستخدم المقيّد لو يخصه (كاتبه/مذكور فيه/مستني توقيعه أو مراجعته) — والتعديل بيحتاج صلاحية «النماذج» إضافة وتعديل */
 const actOwnsRec=r=>{const me=myEmpId(),mn=myNameN();return (S.actions||[]).some(a=>String(a.id).startsWith(r.id+"_")&&((me&&a.ownerId===me)||(mn&&a.ownerName&&normName(a.ownerName).includes(mn))))};
-const recVisible=r=>!(r?.form==="F-HSE-03-01"&&myRole()==="monitor")&&(!ownScope()||mineRec(r)||actOwnsRec(r)||(typeof recTodoFor==="function"&&!!recTodoFor(r,ME.id))||(()=>{const mn=myNameN();return !!mn&&normName(String(r.f?.resp||"")).includes(mn)})());
+const recVisible=r=>!(r?.form==="F-HSE-03-01"&&myRole()==="monitor")&&(!ownScope()||mineRec(r)||actOwnsRec(r)||(typeof recTodoFor==="function"&&!!recTodoFor(r,ME.id,{gate:false}))||(()=>{const mn=myNameN();return !!mn&&normName(String(r.f?.resp||"")).includes(mn)})());
 const recEditable=r=>!ownScope()||(mineRec(r)&&allowedTabs().includes("forms")&&["edit","full"].includes(tabLevel("forms")));
 const mineRec=r=>{
   if(!ownScope())return true;
@@ -2245,20 +2250,48 @@ async function attendSign(recId){
 }
 function empJob(nm){const e=S.employees.find(x=>normName(x.name)===normName(nm||""));return e?.job||""}
 /* آلية الرسم لوحدها — بتتركب على أي كانفاس، جوه شيت أو جوه فورمة من غير ما تقفلها */
+function sigPadFit(c){
+  try{
+    const r=c.getBoundingClientRect();
+    const w=Math.round(r.width||c.clientWidth||900),h=Math.round(r.height||c.clientHeight||260);
+    if(w<40||h<40)return false;
+    const dpr=Math.min(2,window.devicePixelRatio||1),bw=Math.round(w*dpr),bh=Math.round(h*dpr);
+    if(c.width===bw&&c.height===bh)return false;
+    let snap=null;
+    try{if(c.width>0&&c.height>0){snap=document.createElement("canvas");snap.width=c.width;snap.height=c.height;snap.getContext("2d").drawImage(c,0,0)}}catch(e){snap=null}
+    c.width=bw;c.height=bh;
+    const g=c.getContext("2d");g.lineCap="round";g.lineJoin="round";g.strokeStyle="#16306b";g.lineWidth=Math.max(5,Math.round(5*Math.min(2,window.devicePixelRatio||1)));
+    if(snap){try{const k=Math.min(bw/snap.width,bh/snap.height);g.drawImage(snap,0,0,snap.width,snap.height,(bw-snap.width*k)/2,(bh-snap.height*k)/2,snap.width*k,snap.height*k)}catch(e){}}
+    return true;
+  }catch(e){return false}
+}
 function sigPadBind(c){
+  sigPadFit(c);
   const g=c.getContext("2d");let drawing=false,dirty=false,last=null;
+  const _refit=()=>{if(sigPadFit(c)){g.lineCap="round";g.lineJoin="round";g.strokeStyle="#16306b";g.lineWidth=Math.max(5,Math.round(5*Math.min(2,window.devicePixelRatio||1)))}};
+  try{if(window.ResizeObserver){new ResizeObserver(_refit).observe(c)}}catch(e){}
+  requestAnimationFrame(_refit);
   const pt=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
-  g.lineCap="round";g.lineJoin="round";g.strokeStyle="#16306b";g.lineWidth=7;
-  c.onpointerdown=e=>{drawing=true;dirty=true;last=pt(e);try{c.setPointerCapture(e.pointerId)}catch(x){}};
+  g.lineCap="round";g.lineJoin="round";g.strokeStyle="#16306b";g.lineWidth=Math.max(5,Math.round(5*Math.min(2,window.devicePixelRatio||1)));
+  /* 8.9.236: التوقيع المحفوظ بيتحمّل تلقائي — كان بيبان كأنه «توقيع قديم» من فحص تاني. دلوقتي بيقول نفسه. */
+  const _note=(txt)=>{try{
+    const host=c.parentNode;if(!host||!host.parentNode)return;
+    let d=host.parentNode.querySelector(".sigSavedNote");
+    if(!txt){if(d)d.remove();return}
+    if(!d){d=document.createElement("div");d.className="sigSavedNote";
+      d.style.cssText="font-size:12.5px;margin-top:6px;padding:6px 9px;border-radius:8px;background:#eaf7f0;color:#0f6b46;border:1px solid #bfe6d2";
+      host.parentNode.insertBefore(d,host.nextSibling)}
+    d.textContent=txt}catch(e){}};
+  c.onpointerdown=e=>{drawing=true;dirty=true;last=pt(e);_note("");try{c.setPointerCapture(e.pointerId)}catch(x){}};
   c.onpointermove=e=>{if(!drawing)return;const q=pt(e);g.beginPath();g.moveTo(...last);g.lineTo(...q);g.stroke();last=q};
   c.onpointerup=c.onpointercancel=()=>{drawing=false};
   return {
-    clear(){g.clearRect(0,0,c.width,c.height);dirty=false},
+    clear(){g.clearRect(0,0,c.width,c.height);dirty=false;_note("")},
     dirty(){return dirty},
     async useSaved(){const sv=await mySig();if(!sv)return false;
       await new Promise(res=>{const im=new Image();im.onload=()=>{g.clearRect(0,0,c.width,c.height);
         const k=Math.min(c.width*0.9/im.width,c.height*0.9/im.height);
-        g.drawImage(im,(c.width-im.width*k)/2,(c.height-im.height*k)/2,im.width*k,im.height*k);dirty=true;res()};im.onerror=()=>res();im.src=sv});
+        g.drawImage(im,(c.width-im.width*k)/2,(c.height-im.height*k)/2,im.width*k,im.height*k);dirty=true;_note("✍️ ده توقيعك المحفوظ — دوس «مسح» ووقّع تاني لو حابب");res()};im.onerror=()=>res();im.src=sv});
       return true},
     png(){
       if(!dirty)return "";
@@ -2277,7 +2310,7 @@ function sigPadSheet(title,{mine=false,saveLabel="حفظ التوقيع"}={},onS
   let atExport=()=>"";
   const root=openSheet(title,
     `<p class="muted" style="margin-top:0;font-size:13.5px">ارسم توقيعك بصباعك جوّه المربع.</p>
-     <div style="border:1.5px dashed var(--line);border-radius:12px;background:#fff;touch-action:none;overflow:hidden"><canvas id="atC" width="900" height="300" style="width:100%;height:auto;display:block;cursor:crosshair"></canvas></div>
+     <div style="border:1.5px dashed var(--line);border-radius:12px;background:#fff;touch-action:none;overflow:hidden"><canvas id="atC" width="900" height="300" class="sigPad"></canvas></div>
      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn sm" id="atClr">مسح</button>${mine?`<button type="button" class="btn sm" id="atMine">استخدم توقيعي المحفوظ</button>`:""}</div>`,
     async()=>{const img=atExport();if(!img)return "ارسم التوقيع الأول";return await onSave(img)},
     saveLabel);
@@ -2336,7 +2369,7 @@ function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.r
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.233";
+const APP_VER="8.9.236";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -2612,11 +2645,24 @@ const inspCodeKey=v=>String(v||"").trim().toLocaleLowerCase().replace(/[\s._-]+/
 const inspTN=t=>normName(String(t||""));
 function inspEquipTypeOk(q,type){const qn=inspTN(q&&q.name),tn=inspTN(type);if(!qn||!tn)return true;
   const keyed=typeof INSP_FORMS!=="undefined"&&Object.keys(INSP_FORMS).some(k=>inspTN(k)===qn);return keyed?qn===tn:true}
-function eqInspectionExistsOnDate(q,date){if(!q||!date)return false;const own=(q.insp||[]).some(h=>h.date===date);if(own)return true;const ids=[q.code,q.serial].map(inspCodeKey).filter(Boolean);return ids.length>0&&(S.inspections||[]).some(x=>x.date===date&&ids.includes(inspCodeKey(x.code))&&inspEquipTypeOk(q,x.equipType))}
+/* 8.9.234: المسلسل المجرّد (زي «011») متكرر عند عشرات المعدات — طفاية 011 وحزام 011
+   وصاروخ 011 — فماينفعش يبقى مفتاح مقارنة لوحده. كان بيمنع فحص معدة بحجة فحص
+   معدة تانية ليها نفس الرقم. دلوقتي بنعتمد على الكود الكامل بس، والسجل الخاص بالمعدة. */
+const inspKeyUsable=k=>{k=String(k||"");return k.length>=5&&!/^[0-9]+$/.test(k)};
+function eqInspectionFoundOnDate(q,date){
+  if(!q||!date)return null;
+  const own=(q.insp||[]).find(h=>h.date===date);
+  if(own)return {date:own.date,by:own.by||"",src:"سجل المعدة"};
+  const ids=[q.code,q.serial].map(inspCodeKey).filter(k=>k&&inspKeyUsable(k));
+  if(!ids.length)return null;
+  const hit=(S.inspections||[]).find(x=>x.date===date&&ids.includes(inspCodeKey(x.code))&&inspEquipTypeOk(q,x.equipType));
+  return hit?{date:hit.date,by:hit.inspector1||hit.inspector2||"",id:hit.id,src:"سجل الفحوصات"}:null;
+}
+function eqInspectionExistsOnDate(q,date){return !!eqInspectionFoundOnDate(q,date)}
 function inspectionDailyKey(data){if(!data.date)return "legacy:"+(data.id||JSON.stringify(data));const code=inspCodeKey(data.code);return [data.date,code||[normName(data.equipType||""),normName(data.project||""),data.ownership||"company"].join("|")].join("::")}
 function inspectionDailyDocId(data){let h=2166136261;for(const ch of inspectionDailyKey(data)){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return "daily_"+(h>>>0).toString(36)}
 function inspectionDailyGroups(rows){const groups=new Map();for(let i=0;i<(rows||[]).length;i++){const x=rows[i],code=inspCodeKey(x.code);const dayKey=inspectionDailyKey(x),key=code?dayKey:dayKey+"::uncoded:"+(x.id||i);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(x)}return [...groups.values()].map(items=>items.sort((a,b)=>((b.review?.status==="approved")?2:(b.sig1?1:0))-((a.review?.status==="approved")?2:(a.sig1?1:0))||((a.createdAt||0)-(b.createdAt||0)))).map(items=>({record:items[0],items}))}
-function inspectionRecordDuplicate(data,skipId=""){const code=inspCodeKey(data.code),project=normName(data.project||""),type=normName(data.equipType||""),ownership=data.ownership||"company";const same=(x)=>{if(x.id===skipId||x.date!==data.date)return false;const xc=inspCodeKey(x.code);if(code||xc)return !!code&&!!xc&&code===xc&&(!type||!normName(x.equipType||"")||normName(x.equipType||"")===type);return normName(x.equipType||"")===type&&normName(x.project||"")===project&&(x.ownership||"company")===ownership};const record=(S.inspections||[]).find(same);if(record)return record;const matchingEquipment=(S.equipment||[]).find(q=>{const ids=[q.code,q.serial].map(inspCodeKey).filter(Boolean);return code&&ids.includes(code)&&inspEquipTypeOk(q,data.equipType)});return matchingEquipment&&eqInspectionExistsOnDate(matchingEquipment,data.date)?{...matchingEquipment,equipType:EQ_K[matchingEquipment.kind]?.one||matchingEquipment.kind,code:matchingEquipment.code||matchingEquipment.serial}:null}
+function inspectionRecordDuplicate(data,skipId=""){const code=inspCodeKey(data.code),project=normName(data.project||""),type=normName(data.equipType||""),ownership=data.ownership||"company";const same=(x)=>{if(x.id===skipId||x.date!==data.date)return false;const xc=inspCodeKey(x.code);if(code||xc)return !!code&&!!xc&&code===xc&&(!type||!normName(x.equipType||"")||normName(x.equipType||"")===type);return normName(x.equipType||"")===type&&normName(x.project||"")===project&&(x.ownership||"company")===ownership};const record=(S.inspections||[]).find(same);if(record)return record;const matchingEquipment=(S.equipment||[]).find(q=>{const ids=[q.code,q.serial].map(inspCodeKey).filter(k=>k&&inspKeyUsable(k));return code&&ids.includes(code)&&inspEquipTypeOk(q,data.equipType)});return matchingEquipment&&eqInspectionExistsOnDate(matchingEquipment,data.date)?{...matchingEquipment,equipType:EQ_K[matchingEquipment.kind]?.one||matchingEquipment.kind,code:matchingEquipment.code||matchingEquipment.serial}:null}
 async function linkInspectionToPeriodicEquipment(record,id){
   const code=inspCodeKey(record.code);if(!code)return {linked:false,reason:"missing-code"};
   let q=(S.equipment||[]).find(x=>x.active!==false&&[x.code,x.serial].some(v=>inspCodeKey(v)===code)&&inspEquipTypeOk(x,record.equipType));
@@ -2889,7 +2935,7 @@ function eqInspect(id){
       <input type="hidden" name="decision" id="eqInspDecVal" value="pass">
     </div>
     ${f("المعتمد (مشرف أو أدمن بالاسم)","reviewTo",{value:(approvers.some(p=>p.id===taskPreApprover())?taskPreApprover():""),opts:[["","— اختار الشخص الذي سيعتمد الفحص —"],...approvers.map(p=>[p.id,eqApproverLabel(p)])],req:true,full:true})}
-     ${f("موعد الفحص الدوري القادم","next",{type:"date",value:addMonths(today(),1)})}${q.kind==="tower"?f("موعد الفحص الشامل حسب الشهادة","certDue",{type:"date",value:q.certDue||""}):""}${f("ملاحظات","notes",{full:true})}</div>${assetsNS?`<div class="field full" style="margin-top:10px"><label for="eqInspectionPhotos">📷 صور الفحص (حد أقصى 6 صور)</label><input type="file" id="eqInspectionPhotos" accept="image/*" multiple><div id="eqInspectionPhotoNames" class="muted" style="font-size:12.5px;margin-top:5px">اختار صورًا من الموقع أو التقطها بالكاميرا.</div></div>`:`<div class="banner" style="margin-top:10px">رفع الصور غير متاح حاليًا. حدّث الصفحة وحاول مرة أخرى.</div>`}<div class="field full" style="margin-top:10px"><label>التوقيع الحي للقائم بالفحص — مطلوب</label><div style="border:1.5px dashed var(--line);border-radius:12px;background:#fff;touch-action:none;overflow:hidden"><canvas id="eqSigCanvas" width="900" height="260" style="width:100%;height:auto;display:block;cursor:crosshair"></canvas></div><button type="button" class="btn sm" id="eqSigClear" style="margin-top:8px">مسح التوقيع</button><div class="muted" style="font-size:12px;margin-top:6px">وقّع بالإصبع أو بالماوس قبل حفظ الفحص.</div></div>${empDatalist2()}
+     ${f("موعد الفحص الدوري القادم","next",{type:"date",value:addMonths(today(),1)})}${q.kind==="tower"?f("موعد الفحص الشامل حسب الشهادة","certDue",{type:"date",value:q.certDue||""}):""}${f("ملاحظات","notes",{full:true})}</div>${assetsNS?`<div class="field full" style="margin-top:10px"><label for="eqInspectionPhotos">📷 صور الفحص (حد أقصى 6 صور)</label><input type="file" id="eqInspectionPhotos" accept="image/*" multiple><div id="eqInspectionPhotoNames" class="muted" style="font-size:12.5px;margin-top:5px">اختار صورًا من الموقع أو التقطها بالكاميرا.</div></div>`:`<div class="banner" style="margin-top:10px">رفع الصور غير متاح حاليًا. حدّث الصفحة وحاول مرة أخرى.</div>`}<div class="field full" style="margin-top:10px"><label>التوقيع الحي للقائم بالفحص — مطلوب</label><div style="border:1.5px dashed var(--line);border-radius:12px;background:#fff;touch-action:none;overflow:hidden"><canvas id="eqSigCanvas" width="900" height="260" class="sigPad"></canvas></div><button type="button" class="btn sm" id="eqSigClear" style="margin-top:8px">مسح التوقيع</button><div class="muted" style="font-size:12px;margin-top:6px">وقّع بالإصبع أو بالماوس قبل حفظ الفحص.</div></div>${empDatalist2()}
     ${hist.length?`<h3 style="margin-top:16px">الفحوصات اللي فاتت</h3><div class="list">${hist.map(h=>`<div class="li"><div class="grow"><div class="t">${fmtDate(h.date)} · ${esc(h.by||"")}</div><div class="s">${K.checks.map(([k,l])=>`${l}: ${h.res?.[k]==="nok"?"غير صالح":"صالح"}`).join(" · ")}${h.notes?" · "+esc(h.notes):""}</div>${h.photos?.length?`<div style="margin-top:7px">${thumbs(h.photos.slice(0,4),48)}</div>`:""}</div>${h.sigImg?`<img src="${esc(h.sigImg)}" alt="توقيع الفاحص" title="توقيع الفاحص" style="height:36px;max-width:95px;object-fit:contain;background:#fff;border-radius:5px">`:""}</div>`).join("")}</div>`:""}`,async(fd,form)=>{
     const res={};for(const [k] of K.checks)res[k]=form.querySelector(`[name="c_${k}"]:checked`)?.value||"ok";
      const checkDate=fd.date||today();if(eqInspectionExistsOnDate(q,checkDate))return `تم تسجيل فحص لهذه المعدة بتاريخ ${fmtDate(checkDate)} بالفعل؛ لا يمكن تكرار الفحص في اليوم نفسه`;
@@ -4663,7 +4709,7 @@ async function recordFormBase(fid,id,preset){
           <button type="button" class="btn ghost sm" id="rsigClr">مسح</button>
         </div>
         <div style="border:1.5px dashed var(--line);border-radius:12px;background:#fff;touch-action:none;overflow:hidden">
-          <canvas id="rsigC" width="900" height="260" style="width:100%;height:auto;display:block;cursor:crosshair"></canvas>
+          <canvas id="rsigC" width="900" height="260" class="sigPad"></canvas>
         </div>
         <div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn primary sm" id="rsigOk">تمام</button><button type="button" class="btn sm" id="rsigX">إلغاء</button></div>
         <p class="muted" style="font-size:12.5px;margin:8px 0 0">امضِ بصباعك جوّه المربع، وبعدين دوس «تمام». الفورمة ما بتتقفلش.</p>
@@ -6456,7 +6502,7 @@ async function unsignDoc(col,id,reopen){const x=current(col,id)||S.matreq.find(r
 /* editor */
 function sigEditor(){
   openSheet("✍ توقيعي",`<p class="muted" style="margin-top:0;font-size:13.5px">ارسم توقيعك بصباعك أو بالماوس جوه المربع، أو صوّر توقيعك على ورقة بيضا وارفعه.</p>
-    <div style="border:1.5px dashed var(--line);border-radius:12px;background:#fff;touch-action:none;overflow:hidden"><canvas id="sgC" width="900" height="300" style="width:100%;height:auto;display:block;cursor:crosshair"></canvas></div>
+    <div style="border:1.5px dashed var(--line);border-radius:12px;background:#fff;touch-action:none;overflow:hidden"><canvas id="sgC" width="900" height="300" class="sigPad"></canvas></div>
     <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn sm" id="sgClr">🗑 مسح</button><label class="btn sm" style="cursor:pointer">📷 صورة توقيعي<input type="file" accept="image/*" id="sgFile" hidden></label></div>
     <p class="muted" style="font-size:12.5px">🔒 توقيعك يفضل خاصًا بحسابك، وتُحفظ صورته داخل المستند فقط بعد ما توقّعه لتظهر لكل من لديه صلاحية عرض المستند.</p>`,
   async()=>{const img=exportSig();if(!img)return "ارسم توقيعك الأول";
@@ -6807,9 +6853,21 @@ const recSlotMine=r=>slotMineOf(r,myEmpName());
 const recSlotOpen=r=>{const sl=recSlots(r).filter(x=>SIG_AUTOFILL(r.form,x.k));return sl.length>0&&sl.every(x=>!x.v)};
 const recFresh=r=>{const d=r?.date;if(!d)return true;return (Date.now()-new Date(d+"T00:00:00").getTime())<60*864e5};
 /* المطلوب من مستخدم معيّن على سجل: "review" | "sign" | null */
-function recTodoFor(r,uid){if(!r||recApproved(r))return null;const p=profOf(uid);if(!p||p.disabled)return null;
+/* 8.9.236: القاعدة الذهبية — «مطلوب منك» لازم يساوي «الزرار ظاهر».
+   كان أي حد اسمه مكتوب في خانة توقيع يجيله «مستني توقيعك» حتى لو مستواه على «النماذج» = مشاهدة،
+   وساعتها مفيش زر توقيع (canSignGroup بترفض) وسياسة السيرفر can_write كانت ترفض الحفظ كمان.
+   أصاب ده: مشرف التنفيذ، مهندس التنفيذ، أمين المخزن، شؤون العاملين، الإدارة العليا.
+   دلوقتي التنبيه مابيطلعش غير للي يقدر يوقّع فعلًا. وللرؤية بس بنستدعيها بـ gate:false. */
+function recSignGateUid(p){try{
+  if(!p)return false;
+  if(p.role==="admin")return true;
+  const tb=(typeof roleTabs==="function"?roleTabs(p):null)||p.tabs||{};
+  if((tb.forms||"view")==="view")return false;
+  return can("sign.records",p);
+}catch(e){return true}}
+function recTodoFor(r,uid,{gate=true}={}){if(!r||recApproved(r))return null;const p=profOf(uid);if(!p||p.disabled)return null;
   if(needsReview(r)&&r.createdBy!==uid&&(isViolationRec(r)?p.role==="admin":REVIEWERS.includes(p.role))&&recCanApproveUid(p))return "review";
-  if((!needsReview(r)||r.createdBy===uid)&&!r.signs?.[uid]&&recFresh(r)&&slotMineOf(r,emp(p.emp_id||(uid===ME.id?myEmpId():""))?.name||""))return "sign";
+  if((!needsReview(r)||r.createdBy===uid)&&!r.signs?.[uid]&&recFresh(r)&&slotMineOf(r,emp(p.emp_id||(uid===ME.id?myEmpId():""))?.name||"")&&(!gate||recSignGateUid(p)))return "sign";
   return null}
 const recTodo=r=>recTodoFor(r,ME.id);
 /* كل الأزرار المسموحة لي على سجل */
@@ -8363,7 +8421,7 @@ function inspForm(equipType,existingId){
       ${f("المعتمد (مشرف أو أدمن بالاسم)","reviewTo",{value:existing?.reviewTo||(approvers.some(p=>p.id===taskPreApprover())?taskPreApprover():""),opts:[["","— اختار الشخص الذي سيعتمد الفحص —"],...approvers.map(p=>[p.id,`${profName(p)} · ${{admin:"أدمن",hse:"مسؤول السلامة",hsesup:"مشرف السلامة"}[p.role]||"معتمد"}`])],req:true})}
     </div>
     <div style="margin:10px 0 6px"><b>توقيع الفاحص (مطلوب)</b></div>
-    <div style="border:1.5px dashed var(--line);border-radius:12px;background:#fff;touch-action:none;overflow:hidden"><canvas id="inspSig1Canvas" width="900" height="220" style="width:100%;height:auto;display:block;cursor:crosshair"></canvas></div>
+    <div style="border:1.5px dashed var(--line);border-radius:12px;background:#fff;touch-action:none;overflow:hidden"><canvas id="inspSig1Canvas" width="900" height="220" class="sigPad"></canvas></div>
     <button type="button" class="btn sm" id="inspSig1Clear" style="margin-top:7px">مسح التوقيع</button>
     <div class="banner" style="margin-top:12px">توقيع المشرف لا يظهر هنا. بعد حفظ الفحص سيصل إشعار للمعتمد الذي اخترته، ويضيف توقيعه من حسابه عند الاعتماد.</div>
     ${assetsNS?`<div class="field full" style="margin-top:16px"><label for="inspPhoto"><b>📎 مرفقات الفحص</b> (صور المعدة، شهادة المعايرة، أي مستند — حد أقصى 8)</label><input type="file" id="inspPhoto" accept="image/*,application/pdf" multiple><div id="inspPhotoNames" class="muted" style="font-size:12.5px;margin-top:5px">اختار صورة أو التقطها بالكاميرا</div></div>`:`<div class="banner" style="margin-top:14px">رفع الصور غير متاح حاليًا.</div>`}
@@ -8395,7 +8453,9 @@ function inspForm(equipType,existingId){
     const sig1=inspSig1Pad?.png()||"";
     if(!sig1)return "وقّع في خانة توقيع مسئول السلامة قبل الحفظ";
     const approver=approvers.find(p=>p.id===fd.reviewTo);if(!approver)return "اختار المعتمد بالاسم قبل حفظ الفحص";
-    const duplicateData={equipType,project:(fd.project||"").trim(),code:(fd.code||"").trim(),ownership:fd.ownership||"company",date:fd.date||today()};const duplicate=inspectionRecordDuplicate(duplicateData,existingId);if(duplicate)return `يوجد فحص مسجل لنفس المعدة في ${fmtDate(duplicateData.date)} بالفعل${duplicate.code?` (الكود ${duplicate.code})`:""}؛ لا يمكن تكرار الفحص في اليوم نفسه`;
+    const duplicateData={equipType,project:(fd.project||"").trim(),code:(fd.code||"").trim(),ownership:fd.ownership||"company",date:fd.date||today()};const duplicate=inspectionRecordDuplicate(duplicateData,existingId);
+    if(duplicate){const who=duplicate.inspector1||duplicate.inspector2||"";
+      return `فيه فحص متسجّل للمعدة دي بتاريخ ${fmtDate(duplicateData.date)}${duplicate.code?` (الكود ${duplicate.code})`:""}${who?` باسم ${who}`:""}. مينفعش فحصين لنفس المعدة في نفس اليوم — افتح «سجل الفحوصات» وشوف الفحص الموجود، أو غيّر تاريخ الفحص.`}
     const dailyDocId=existingId||inspectionDailyDocId(duplicateData);if(!existingId){try{const snap=await db.doc("inspections/"+dailyDocId).get();if(snap?.exists)return `يوجد فحص محفوظ لهذه المعدة في ${fmtDate(duplicateData.date)} بالفعل؛ لم يُنشأ سجل مكرر`}catch(err){console.warn("تعذر فحص معرّف الفحص اليومي قبل الحفظ",err)}}
 
     // Photos
@@ -8634,7 +8694,7 @@ function fxNew(existingId){
     </div>
     ${assetsNS?`<div class="field full" style="margin:14px 0"><label for="fxFiles"><b>📎 مرفقات</b> (صور الطفايات أو أي مستند — حد أقصى 8)</label><input type="file" id="fxFiles" accept="image/*,application/pdf" multiple><div id="fxFileNames" class="muted" style="font-size:12.5px;margin-top:6px">صور الطفايات أو أي مستند (PDF)</div></div>`:""}
     <div style="margin:10px 0 6px"><b>توقيع القائم بالفحص (مطلوب)</b></div>
-    <div style="border:1.5px dashed var(--line);border-radius:12px;background:#fff;touch-action:none;overflow:hidden"><canvas id="fxSigCanvas" width="900" height="220" style="width:100%;height:auto;display:block;cursor:crosshair"></canvas></div>
+    <div style="border:1.5px dashed var(--line);border-radius:12px;background:#fff;touch-action:none;overflow:hidden"><canvas id="fxSigCanvas" width="900" height="220" class="sigPad"></canvas></div>
     <button type="button" class="btn sm" id="fxSigClear" style="margin-top:7px">مسح التوقيع</button>
     ${empDatalist2()}
   `;
