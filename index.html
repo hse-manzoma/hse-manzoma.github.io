@@ -2369,7 +2369,7 @@ function hseFinal(){const a=myAccess();return !!a&&(can("ptw.final")||tabLevel("
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.238";
+const APP_VER="8.9.241";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -2631,7 +2631,17 @@ function eqSetNext(id){const q=(S.equipment||[]).find(x=>x.id===id);if(!q){toast
 function eqLastCard(id,k){const q=(S.equipment||[]).find(x=>x.id===id);if(!q)return;
   if(q.kind==="ext")return printExtCards([id]);if(q.kind==="firebox")return printFireboxCards([id]);if(q.kind==="machine"&&lastInsp(q))return printTag(id);
   const li=lastInsp(q);if(li?.sourceInspectionId&&(S.inspections||[]).some(r=>r.id===li.sourceInspectionId))return inspPrint(li.sourceInspectionId);
-  {const ks=[q.code,q.serial].map(inspCodeKey).filter(Boolean),m=(S.inspections||[]).filter(r=>ks.includes(inspCodeKey(r.code))).sort((a,b)=>inspOrd(b).localeCompare(inspOrd(a)))[0];if(m)return inspPrint(m.id)}
+  /* 8.9.240: الفحص السريع بيكتب سطر في سجل المعدة (q.insp) من غير ما يعمل نموذج كامل في
+     S.inspections. فلما بندوّر على «آخر كارت» مابنلاقيش نموذج لآخر فحص، وكنا بنطبع أقدم نموذج
+     موجود من غير أي تنبيه — فيظهر بتاريخ وتوقيعات قديمة كأنها فحص النهارده.
+     دلوقتي: المفتاح المجرّد (زي «011») مابيطابقش لوحده، ولو النموذج أقدم من آخر فحص بنقول كده. */
+  {const ks=[q.code,q.serial].map(inspCodeKey).filter(k=>k&&(typeof inspKeyUsable==="function"?inspKeyUsable(k):true));
+   const m=(S.inspections||[]).filter(r=>ks.includes(inspCodeKey(r.code))).sort((a,b)=>inspOrd(b).localeCompare(inspOrd(a)))[0];
+   const newest=li&&li.date||"";
+   /* آخر فحص مالوش نموذج كامل؟ نطبع شهادة من سجل المعدة بتاريخه هو — مش نموذج أقدم لناس تانية */
+   if(newest&&(!m||!m.date||m.date<newest))return eqHistPrint(id,newest);
+   if(m)return inspPrint(m.id);
+   }
   return eqFormsSheet(id)}
 const eqDecisionOf=h=>h&&h.decision&&typeof INSP_DECIDE!=="undefined"&&INSP_DECIDE[h.decision]?h.decision:null;
 const eqOk=q=>{const L=lastInsp(q);if(!L)return null;
@@ -2921,8 +2931,39 @@ async function assignEquipInspector(id){
     return null;
   },"إرسال المهمة");
 }
+/* ===== 8.9.241: الفحص السريع يفتح نموذج النوع الرسمي =====
+   كان الفحص السريع بياخد بند عام واحد (EQ_K[kind].checks) ويكتب سطر في equipment.insp بس،
+   من غير سجل في S.inspections — فمفيش ورق للطباعة، والطباعة كانت بتروح تجيب أقدم نموذج موجود.
+   دلوقتي: لو نوع المعدة ليه نموذج رسمي في INSP_FORMS، بنفتح النموذج ده نفسه (inspForm)،
+   وهو بيحفظ سجل كامل في S.inspections وبيستدعي linkInspectionToPeriodicEquipment اللي
+   بتكتب سطر سجل المعدة ومعاه sourceInspectionId — فكل فحص يطلع F-HSE-18-01 حقيقي وموقّع.
+   الطفايات وصناديق الإطفاء مستثناة: ليها نماذج حصر وكروت خاصة بيها. */
+function inspTypeBase(t){return inspTN(String(t||"").replace(/\([^)]*\)/g,"").replace(/\s+/g," ").trim())}
+function eqOfficialForm(q){
+  try{
+    if(!q||typeof INSP_FORMS==="undefined")return "";
+    if(q.inspForm&&INSP_FORMS[q.inspForm])return q.inspForm;
+    const keys=Object.keys(INSP_FORMS||{});
+    const exact=keys.find(k=>inspTN(k)===inspTN(q.name));
+    if(exact)return exact;
+    const nb=inspTypeBase(q.name);
+    if(!nb)return "";
+    const hits=keys.filter(k=>inspTypeBase(k)===nb);
+    return hits.length===1?hits[0]:"";   /* أكتر من نوع يطابق؟ مانختارش بالنيابة عنه */
+  }catch(e){return ""}
+}
+const EQ_OWN_FLOW=["ext","firebox"];     /* ليها نماذج وكروت خاصة */
 function eqInspect(id){
-  const q=S.equipment.find(x=>x.id===id);if(!q)return;const K=EQ_K[q.kind];const li=lastInsp(q);if(!inspectionCanInspect()){toast("حسابك غير مفوض للفحص أو غير مربوط بفرد من فريق السلامة");return}
+  const q=S.equipment.find(x=>x.id===id);if(!q)return;
+  /* 8.9.241: الحارس كان على eqSelect/eqForm بس (تبويبات المعدات)، فالمراقب لو اتكلّف
+     بمهمة فحص ونش أو مركبة كان يوصلها من الاختصار. دلوقتي الحارس على الفحص نفسه. */
+  try{if(typeof isMonitor==="function"&&isMonitor()&&typeof EQ_MON_KINDS!=="undefined"&&EQ_MON_KINDS.includes(q.kind)){
+    toast("النقل والحركة والأوناش من اختصاص مشرف السلامة");return}}catch(e){}
+  if(!EQ_OWN_FLOW.includes(q.kind)){
+    const t=eqOfficialForm(q);
+    if(t&&(INSP_FORMS[t]||[]).filter(Boolean).length>=1&&typeof inspPrefillOpen==="function")
+      return inspPrefillOpen(t,q.code||q.serial||"");
+  }const K=EQ_K[q.kind];const li=lastInsp(q);if(!inspectionCanInspect()){toast("حسابك غير مفوض للفحص أو غير مربوط بفرد من فريق السلامة");return}
   const approvers=eqApproverProfiles();if(!approvers.length){toast("لا يوجد مشرف أو أدمن متاح للاعتماد. راجع ربط الحسابات وصلاحياتها.");return}
   const hist=[...(q.insp||[])].sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,12);
   const root=openSheet(`فحص ${K.one} ${q.serial||q.code||""}`,`<p class="muted" style="margin-top:-6px">${esc(eqLabel(q))}${q.place?" · "+esc(q.place):""}</p><div class="form">${f("تاريخ الفحص","date",{type:"date",value:today(),req:true})}
@@ -6515,7 +6556,14 @@ function sigEditor(){
     try{await db.doc("private/sig_"+ME.id).set({img,at:Date.now()})}catch(e){return "الحفظ فشل"}MYSIG=img;toast("اتحفظ توقيعك ✔");return null},"حفظ التوقيع");
   const c=$("sgC"),g=c.getContext("2d");let drawing=false,dirty=false,last=null;
   const pt=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
-  g.lineCap="round";g.lineJoin="round";g.strokeStyle="#16306b";g.lineWidth=6;
+  /* 8.9.239: المحرّر ده بيرسم بكوده هو مش بـsigPadBind، فبعد ما المربع كبر في 8.9.235
+     فضل المخزن الداخلي 900×300 والمربع معروض ~400×440 — فالتوقيع المحفوظ كان بيطلع متمدّد.
+     دلوقتي المخزن بيتظبط على المقاس الحقيقي × كثافة الشاشة زي باقي اللوحات. */
+  const _pen=()=>{g.lineCap="round";g.lineJoin="round";g.strokeStyle="#16306b";g.lineWidth=Math.max(5,Math.round(5*Math.min(2,window.devicePixelRatio||1)))};
+  try{sigPadFit(c)}catch(e){}
+  _pen();
+  requestAnimationFrame(()=>{try{if(sigPadFit(c))_pen()}catch(e){}});
+  try{if(window.ResizeObserver)new ResizeObserver(()=>{try{if(sigPadFit(c))_pen()}catch(e){}}).observe(c)}catch(e){}
   c.onpointerdown=e=>{drawing=true;dirty=true;last=pt(e);c.setPointerCapture(e.pointerId)};
   c.onpointermove=e=>{if(!drawing)return;const p=pt(e);g.beginPath();g.moveTo(...last);g.lineTo(...p);g.stroke();last=p};
   c.onpointerup=c.onpointercancel=()=>{drawing=false};
@@ -8948,11 +8996,64 @@ async function inspAttachmentPages(x){
   return out;
 }
 
+/* ===== 8.9.240: شهادة فحص من سجل المعدة نفسه =====
+   الفحص السريع (eqInspect) بيكتب سطر في equipment.insp وبس — مابيعملش نموذج كامل في
+   S.inspections. فلما كنا ندوّر على «آخر كارت» مابنلاقيش ورق لآخر فحص، وكنا بنطبع أقدم
+   نموذج موجود للمعدة — فيطلع بتاريخ وتوقيعات ناس تانية كأنه فحص النهارده.
+   مابينفعش نولّد F-HSE-18-01 من الفحص السريع، لأن النموذج الرسمي فيه 12 بند والفحص
+   السريع بياخد بند واحد — ده هيبقى تزوير لإجابات ما اتسألتش. فبنطبع بدلها شهادة
+   بتقول بالظبط اللي اتسجّل: البنود اللي اتفحصت فعلًا، القرار، الملاحظات، التوقيع، والمعتمد. */
+function eqHistCardHTML(q,h){
+  const K=EQ_K[q.kind]||{checks:[],one:"معدة"};
+  const E=(typeof estab==="function")?estab():{};
+  const dec=(typeof INSP_DECIDE!=="undefined"&&INSP_DECIDE[h.decision])||null;
+  const row=(l,v)=>`<tr><th style="text-align:right;background:#f3f6fa;padding:1.6mm 2mm;width:38mm;font-size:9.5pt">${esc(l)}</th><td style="padding:1.6mm 2mm;font-size:9.5pt">${esc(v||"—")}</td></tr>`;
+  const checks=(K.checks||[]).map(([k,l])=>{
+    const bad=h.res&&h.res[k]==="nok";
+    return `<tr><td style="padding:1.6mm 2mm;font-size:9.5pt">${esc(l)}</td>
+      <td style="text-align:center;padding:1.6mm;width:22mm;font-size:11pt">${bad?"":"✔"}</td>
+      <td style="text-align:center;padding:1.6mm;width:22mm;font-size:11pt;color:#a32020">${bad?"✔":""}</td></tr>`}).join("");
+  const appr=h.review&&h.review.status==="approved"?h.review:null;
+  return `<div class="dpage"><div class="frame">
+    ${dHead("شهادة فحص دوري — "+(K.one||""),"سجل المعدة · "+(q.name||q.code||q.serial||""))}
+    <table style="width:100%;border-collapse:collapse;border:1px solid #999;margin-top:3mm">
+      ${row("نوع المعدة",K.one)}${row("الاسم / النوع",q.name||"")}
+      ${row("الكود / المسلسل",q.code||q.serial||"")}${row("المكان",q.place||"")}
+      ${row("تاريخ الفحص",(typeof fmtDate==="function")?fmtDate(h.date):h.date)}
+      ${row("القائم بالفحص",h.by||"")}
+      ${row("موعد الفحص القادم",h.next?fmtDate(h.next):"")}
+    </table>
+    <table style="width:100%;border-collapse:collapse;border:1px solid #999;margin-top:3mm">
+      <tr style="background:#f3f6fa"><th style="padding:1.6mm 2mm;font-size:9.5pt;text-align:right">بنود الفحص المسجّلة</th>
+          <th style="padding:1.6mm;font-size:9.5pt">صالح</th><th style="padding:1.6mm;font-size:9.5pt">غير صالح</th></tr>
+      ${checks||'<tr><td colspan="3" style="padding:2mm;font-size:9.5pt">—</td></tr>'}
+    </table>
+    ${dec?`<div style="margin-top:3mm;padding:2mm;border:1px solid #999;font-size:10pt"><b>قرار صلاحية المعدة:</b> ${esc(dec.ar)}${h.decisionBy?` — ${esc(h.decisionBy)}`:""}</div>`:""}
+    <div style="margin-top:3mm;padding:2mm;border:1px solid #999;min-height:14mm;font-size:9.5pt"><b>ملاحظات:</b> ${esc(h.notes||"—")}</div>
+    <table style="width:100%;border-collapse:collapse;border:1px solid #999;margin-top:4mm;table-layout:fixed">
+      <tr>${sigCell("القائم بالفحص",h.by||"",h.sigImg||"")}
+          ${sigCell("المعتمد",appr?(appr.byName||appr.name||""):"",appr?(appr.signature||""):"")}</tr>
+    </table>
+    ${h.photos&&h.photos.length?`<div style="margin-top:2mm;font-size:9pt">مرفق ${h.photos.length} صورة فحص داخل المنظومة.</div>`:""}
+    <div style="margin-top:3mm;font-size:8.5pt;color:#555">الشهادة دي مولّدة من سجل المعدة في المنظومة، مش من نموذج F-HSE-18-01 الورقي.</div>
+    ${dFoot("سجل المعدة · "+(q.code||q.serial||""),1,1)}
+  </div></div>`;
+}
+async function eqHistPrint(id,date){
+  const q=(S.equipment||[]).find(x=>x.id===id);if(!q){toast("المعدة مش موجودة");return}
+  const h=(q.insp||[]).find(x=>x.date===date)||lastInsp(q);
+  if(!h){toast("مفيش فحص مسجّل للمعدة دي");return}
+  const V=openViewer(`شهادة فحص ${q.code||q.serial||""} · ${fmtDate(h.date)}`,{filename:`شهادة فحص ${q.code||q.serial||""} ${h.date}.pdf`});
+  try{const pages=await htmlCanvases(eqHistCardHTML(q,h));
+    if(pages&&pages.length)V.setPages(pages);else V.setHtml(eqHistCardHTML(q,h));
+  }catch(e){console.error(e);try{V.setHtml(eqHistCardHTML(q,h))}catch(e2){V.fail()}}
+}
 async function inspPrint(id){
   const x=S.inspections?.find(r=>r.id===id);
   if(!x){toast("الفحص مش موجود");return}
   const code=(typeof INSP_SPECS!=="undefined"&&INSP_SPECS[x.equipType]||{}).code||"F-HSE-18-01";
-  const V=openViewer("فحص "+(x.equipType||""),{filename:`${code} ${x.equipType||""} ${x.date||""}.pdf`});
+  /* 8.9.240: العنوان كان "فحص <المعدة>" من غير تاريخ، فنموذج قديم كان بيتفتح من غير ما حد ياخد باله */
+  const V=openViewer("فحص "+(x.equipType||"")+(x.date?" · "+fmtDate(x.date):""),{filename:`${code} ${x.equipType||""} ${x.date||""}.pdf`});
   try{
     let pages=await inspOriginalPages(x);   /* النموذج الأصلي للشركة */
     if(!pages||!pages.length)pages=await htmlCanvases(inspPrintHTML(x)); /* نموذج بديل للمعدات اللي مالهاش أصل */
@@ -11555,7 +11656,12 @@ const inspForbidden=t=>isMonitor()&&INSP_MON_RE.test(String(t||""));
    if(isMonitor())document.querySelectorAll('#shForm select[name="kind"] option,#shForm select[name="category"] option').forEach(o=>{if(EQ_MON_KINDS.includes(o.value))o.remove()});return r};
  const V=VIEWS.equip,_vf=V.fill;V.fill=function(){if(isMonitor()&&EQ_MON_KINDS.includes(ui.eqKind))ui.eqKind="ext";const r=_vf.apply(this,arguments);
    if(isMonitor())document.querySelectorAll('#eqBody button[onclick*="eqSelect(\'vehicle\')"],#eqBody button[onclick*="eqSelect(\'tower\')"],.eq-quick-nav button[onclick*="eqSelect(\'vehicle\')"],.eq-quick-nav button[onclick*="eqSelect(\'tower\')"]').forEach(b=>b.remove());return r}}
-/* 8.9.231: المراقب مالوش يفتح تصريح ولا يطلبه — قفل على الدالة نفسها،
+/* 8.9.241: نموذج الفحص الرسمي نفسه محروس كمان — inspForbidden كانت بتفلتر قائمة
+   الاختيار بس (inspNew)، فأي طريق تاني لـinspForm كان بيعدّي. */
+{const _if=inspForm;inspForm=function(t,id){
+  try{if(typeof inspForbidden==="function"&&inspForbidden(t)){toast("النقل والحركة والأوناش من اختصاص مشرف السلامة");return}}catch(e){}
+  return _if.apply(this,arguments)};}
+/* 8.9.231: المراقب مالوش يفتح تصريح ولا يطلبه — قفل على الدالة نفسها,
    وكنس أي زرار «تصريح جديد / اطلب فتح تصريح» من أي صفحة بعد ما ترسم. */
 {const _pf=ptwForm;ptwForm=function(){if(isMonitor()){toast("فتح التصاريح من اختصاص مشرف السلامة");return}return _pf.apply(this,arguments)};
  const _pr=ptwRequestForm;ptwRequestForm=function(){if(isMonitor()){toast("طلب التصاريح من اختصاص المشرف أو المهندس");return}return _pr.apply(this,arguments)};}
