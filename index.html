@@ -1858,7 +1858,7 @@ const actMine=a=>{if(!ownScope())return true;const me=myEmpId();if(me&&a.ownerId
   const r=a.recId?S.records.find(x=>x.id===a.recId):null;return !!(r&&mineRec(r))};
 /* السجل نفسه: يظهر للمستخدم المقيّد لو يخصه (كاتبه/مذكور فيه/مستني توقيعه أو مراجعته) — والتعديل بيحتاج صلاحية «النماذج» إضافة وتعديل */
 const actOwnsRec=r=>{const me=myEmpId(),mn=myNameN();return (S.actions||[]).some(a=>String(a.id).startsWith(r.id+"_")&&((me&&a.ownerId===me)||(mn&&a.ownerName&&normName(a.ownerName).includes(mn))))};
-const recVisible=r=>!(r?.form==="F-HSE-03-01"&&myRole()==="monitor")&&(!ownScope()||mineRec(r)||actOwnsRec(r)||(typeof recTodoFor==="function"&&!!recTodoFor(r,ME.id,{gate:false}))||(()=>{const mn=myNameN();return !!mn&&normName(String(r.f?.resp||"")).includes(mn)})());
+const recVisible=r=>!(r?.form==="F-HSE-03-01"&&!!myProfile()&&!can("incident.form.view"))&&(!ownScope()||mineRec(r)||actOwnsRec(r)||(typeof recTodoFor==="function"&&!!recTodoFor(r,ME.id,{gate:false}))||(()=>{const mn=myNameN();return !!mn&&normName(String(r.f?.resp||"")).includes(mn)})());
 const recEditable=r=>!ownScope()||(mineRec(r)&&allowedTabs().includes("forms")&&["edit","full"].includes(tabLevel("forms")));
 const mineRec=r=>{
   if(!ownScope())return true;
@@ -2365,11 +2365,11 @@ const SIGN_DEF={
    والتنبيهات (اللي بتتحسب من الرئيسية) تختلف عن الأزرار (اللي بتتحسب من النماذج). */
 const GROUP_TAB={records:"forms",ptw:"ptw"};
 function groupWritable(g){if(myAccess()?.role==="admin")return true;const tb=GROUP_TAB[g];if(!tb)return !!canWrite;return !!BASE.write&&tabLevel(tb)!=="view"}
-function hseFinal(){const a=myAccess();return !!a&&(HSE_FINAL_ROLES.includes(a.role)||tabLevel("forms")==="full")}
+function hseFinal(){const a=myAccess();return !!a&&(can("ptw.final")||tabLevel("forms")==="full")}
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.236";
+const APP_VER="8.9.237";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -5505,9 +5505,12 @@ function ptwModeBar(mode){
 
 /* ---------- permit request workflow: engineer → (execution supervisor ∥ safety) → start work ---------- */
 const HSE_FINAL_ROLES=["admin","hse","hsesup","officer"];
-function ptwRole(){const a=myAccess();if(!a)return {};const r=a.role;const final=HSE_FINAL_ROLES.includes(r)||a.tabs?.ptw==="full";return {final,sup:r==="sup",role:r}}
+function ptwRole(){const a=myAccess();if(!a)return {};const r=a.role;const final=can("ptw.final")||a.tabs?.ptw==="full";return {final,sup:r==="sup",role:r}}
 function ptwStakeholders(p){const names=[p.requester,p.siteEng,p.supervisor,p.supName,p.safetyId?empName(p.safetyId):"",p.hseName].filter(Boolean).map(normName);const ids=[p.createdBy,p.supUid,p.engUid,p.hseUid,p.supUidDone,p.hseUidDone,...Object.keys(p.signs||{}),...(S.profiles||[]).filter(x=>x.emp_id&&(x.emp_id===p.safetyId||names.includes(normName(empName(x.emp_id))))).map(x=>x.id)];return [...new Set(ids.filter(x=>typeof x==="string"&&x))]}
-function ptwCloseAllowed(p){if(!p||!canWrite||p.closeRequest)return false;const r=ptwRole(),ids=ptwStakeholders(p);return !!r.final||ids.includes(ME.id)||p.safetyId===myEmpId()}
+/* 8.9.237: كان بيقرا canWrite العام اللي بيتحسب من التبويب اللي واقف عليه، فنفس الشخص
+   يشوف «طلب إغلاق» في صفحة ومايشوفوش في صفحة تانية. دلوقتي من مستواه على قسم التصاريح. */
+function ptwWritable(){const a=myAccess();if(!a)return false;if(a.role==="admin")return true;return !!BASE.write&&tabLevel("ptw")!=="view"}
+function ptwCloseAllowed(p){if(!p||!ptwWritable()||p.closeRequest)return false;const r=ptwRole(),ids=ptwStakeholders(p);return !!r.final||ids.includes(ME.id)||p.safetyId===myEmpId()}
 function ptwCloseRole(){const r=myRole();return r==="eng"?"site":r==="sup"?"sup":"hse"}
 async function ptwClose(id){
   const p=S.permits.find(x=>x.id===id);
@@ -5545,7 +5548,7 @@ function flowSteps(p){const S1=[["req","طلب المهندس",true],["sup","م�
   return `<div class="flowsteps">${S1.map(([k,l,ok])=>{const no=p.status==="rejected"&&p.rejectedAt===k;return `<span class="${no?"no":ok?"on":isReq(p)&&k!=="go"?"cur":""}">${no?"✕ ":ok?"✔ ":""}${l}</span>`}).join("")}</div>`}
 function empAccount(empId){return empId?(S.profiles||[]).find(p=>p.emp_id===empId&&!p.disabled):null}function supProfiles(){const t=(S.settings.ptwTeams||{}).sup||[];if(t.length)return t.map(empAccount).filter(Boolean);return (S.profiles||[]).filter(p=>p.role==="sup"&&!p.disabled)}
 function engProfiles(){return (S.profiles||[]).filter(p=>p.role==="eng"&&!p.disabled)}
-function hseProfiles(){const t=(S.settings.ptwTeams||{}).hse||[];if(t.length)return t.map(empAccount).filter(Boolean);return (S.profiles||[]).filter(p=>HSE_FINAL_ROLES.includes(p.role)&&!p.disabled)}
+function hseProfiles(){const t=(S.settings.ptwTeams||{}).hse||[];if(t.length)return t.map(empAccount).filter(Boolean);return (S.profiles||[]).filter(p=>permRaw("ptw.final",p)&&!p.disabled)}
 function ptwTeamsEditor(){const T=S.settings.ptwTeams||{};
  const pool=S.employees.filter(e=>e.active!==false).sort((a,b)=>a.name.localeCompare(b.name,"ar"));
  const sel=(team,title)=>{const cur=new Set(T[team]||[]);
@@ -6954,8 +6957,8 @@ function roleDuties(uid,per="week"){const p=profOf(uid);const r=p?.role;const mo
   if(["hse","hsesup","officer","monitor"].includes(r)){const n=W.filter(isObs).length;L.push({k:"obs",t:`ملاحظات أوضاع/تصرفات غير آمنة ${pw}: ${n}`,ok:n>=1,go:"recordForm('F-HSE-07-03')"})}
   if(r==="monitor"){const d=S.equipment.filter(q=>q.active!==false&&eqDue(q)).length;L.push({k:"eq",t:`طفايات ومعدات محتاجة فحص: ${d}`,ok:d===0,go:"ui.eqKind='ext';show('equip')"})}
   {const n=S.records.filter(x=>recTodoFor(x,uid)==="review").length;if(REVIEWERS.includes(r)||n)L.push({k:"rev",t:`نماذج مستنية اعتمادك: ${n}`,ok:n===0,go:"wsFocus('revForms')"});
-   const m=S.records.filter(x=>recTodoFor(x,uid)==="sign").length;if(m)L.push({k:"sgn",t:`نماذج اسمك مكتوب فيها ومستنية توقيعك: ${m}`,ok:false,go:"wsFocus('signForms')"})}
-  if(HSE_FINAL_ROLES.includes(r)&&r!=="admin"){const n=S.permits.filter(x=>isReq(x)&&!x.hseOk&&(x.hseUid===uid||!x.hseUid)).length;L.push({k:"ptw",t:`طلبات تصاريح مستنية السلامة: ${n}`,ok:n===0,go:"show('ptw')"})}
+   const m=S.records.filter(x=>recTodoFor(x,uid)==="sign").length;if(m)L.push({k:"sgn",t:`نماذج اسمك مكتوب فيها ومستنية ${(p&&permRaw("approve.records",p))?"اعتمادك":"توقيعك"}: ${m}`,ok:false,go:"wsFocus('signForms')"})}
+  if(p&&permRaw("ptw.final",p)&&r!=="admin"){const n=S.permits.filter(x=>isReq(x)&&!x.hseOk&&(x.hseUid===uid||!x.hseUid)).length;L.push({k:"ptw",t:`طلبات تصاريح مستنية السلامة: ${n}`,ok:n===0,go:"show('ptw')"})}
   if(r==="sup"){const n=S.permits.filter(x=>isReq(x)&&!isSupOk(x)&&(x.supUid===uid||!x.supUid)).length;L.push({k:"ptw",t:`طلبات تصاريح مستنية اعتمادك: ${n}`,ok:n===0,go:"show('ptw')"})}
   const tk=S.tasks.filter(x=>x.status!=="done"&&p?.emp_id&&x.assignee===p.emp_id).length;if(tk)L.push({k:"task",t:`مهام مفتوحة: ${tk}`,ok:false,go:"show('dash')"});
   return L}
@@ -12933,7 +12936,7 @@ Object.assign(CAPS,{
   "inspect.approve":{g:"فحص المعدات",ar:"اعتماد فحص المعدات",def:p=>REVIEWERS.includes(p.role)}});
 for(const [g,ar] of Object.entries(SIGN_GROUPS)){
   CAPS["sign."+g]={g:"التوقيع والاعتماد",ar:"التوقيع على: "+ar,def:()=>true};
-  CAPS["approve."+g]={g:"التوقيع والاعتماد",ar:"اعتماد: "+ar,def:g==="records"?p=>can("records.review",p)||pmTab(p,"forms")==="full":p=>HSE_FINAL_ROLES.includes(p.role)||pmTab(p,"forms")==="full"}}
+  CAPS["approve."+g]={g:"التوقيع والاعتماد",ar:"اعتماد: "+ar,def:g==="records"?p=>can("records.review",p)||pmTab(p,"forms")==="full":p=>permRaw("ptw.final",p)||pmTab(p,"forms")==="full"}}
 function permAllRoles(){return [...new Set([...Object.keys(ROLES_ALL()),...TEAM_ROLES,...(S.profiles||[]).map(p=>p.role),"custom"])].filter(r=>r&&r!=="admin")}
 /* ---- ترجمة الإعدادات القديمة لاستثناءات (نفس سلوكها القديم بالظبط) ---- */
 function permDerive(s){const R={},U={},RU={},setR=(r,c,v)=>{(R[r]=R[r]||{})[c]=!!v},setU=(u,c,v)=>{(U[u]=U[u]||{})[c]=!!v};
@@ -13135,7 +13138,15 @@ function recPending(r){if(!r||!r.id||(r.date||"")<DISP_START)return 0;
 function recFlagChip(r){const n=recPending(r);return n?`<span class="pill p-canc" title="مفيش «تم الحل» ولا إحالة لمسؤول">⚠ ${n} بدون إجراء</span>`:""}
 /* ===== 8.9.58: تعيين مسؤول / «تم الحل» من نموذج الأوضاع والتصرفات غير الآمنة (وكل نموذج فيه بنود إجراء) ===== */
 Object.assign(CAPS,{"risk.approve":{g:"تقييم المخاطر",ar:"اعتماد تقييم مخاطر الأعمال",roles:["hse","hsesup"]},"export.bulk":{g:"التقارير",ar:"تحميل وتصدير النماذج والسجلات (جماعي)",roles:["hse"]},"actions.assign":{g:"المتابعة",ar:"تعيين مسؤول وإغلاق الإجراءات التصحيحية",roles:["hse","hsesup","officer","sup","eng"]}});
-function actAssignForm(recId){
+
+/* 8.9.237: أربع قرارات سماح كانت مكتوبة كقوايم أدوار في الكود — بقت قدرات تتظبط من
+   الإعدادات ← الصلاحيات ← القدرات. الافتراضي بيساوي السلوك القديم بالحرف. */
+Object.assign(CAPS,{
+  "ptw.final":{g:"التصاريح",ar:"الاعتماد النهائي للتصريح من السلامة",def:p=>HSE_FINAL_ROLES.includes(p.role)},
+  "firstaid.do":{g:"الطوارئ",ar:"تحرير حالة إسعاف أولي",def:p=>["admin","hse","hsesup","sup","officer","monitor"].includes(p.role)},
+  "ppe.issue":{g:"المخزن",ar:"إصدار إذن صرف مهمات الوقاية",def:p=>["admin","hse"].includes(p.role)},
+  "incident.form.view":{g:"الحوادث",ar:"مشاهدة سجلات تقرير الحادث (F-HSE-03-01)",def:p=>p.role!=="monitor"}
+});function actAssignForm(recId){
   const L=deriveActions().filter(a=>a.recId===recId);
   if(!L.length){toast("مفيش بنود إجراء في النموذج ده");return}
   SHEET_FORCE=can("actions.assign");
@@ -13959,8 +13970,8 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
 /* ============ 8.9.176 · سجل الإسعافات الأولية + اختصارات صفحة «اليوم» ============
    متاح للأدمن وأخصائي السلامة ومشرف السلامة والمشرف/مهندس الموقع والأوفيسر. */
 (function(){
-  const FA_ROLES=["admin","hse","hsesup","sup","officer","monitor"] /* 8.9.231: المراقب بيحرّر إسعاف أولي */;
-  window.faCan=()=>myAccess()?.role==="admin"||FA_ROLES.includes(myRole());
+  /* 8.9.237: بقت قدرة firstaid.do — الافتراضي نفس القائمة القديمة (المراقب بيحرّر إسعاف أولي) */
+  window.faCan=()=>can("firstaid.do");
   const FA_TYPE={cut:"جرح / خدش",bruise:"كدمة / ارتطام",burn:"حرق",eye:"جسم غريب بالعين",sprain:"التواء / شد عضلي",heat:"إجهاد حراري",faint:"إغماء / دوخة",bite:"لدغة / قرصة",chem:"ملامسة مادة كيميائية",other:"أخرى"};
   const FA_OUT={back:"رجع للعمل",rest:"راحة في الموقع",clinic:"تحويل لعيادة / مستشفى"};
   /* ربط بنموذج الشركة F-HSE-02-01 «دفتر أحوال العيادة» */
@@ -14780,7 +14791,7 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
     const T=[];
     if(myE)T.push({f:"day",i:"att",t:"✔ أنا حاضر",d:"سجّل حضورك دلوقتي — بالوقت والموقع",fn:"homeConfirmAttendance(today())"});
     /* 8.9.218: إذن الصرف للأدمن وأخصائي السلامة بس */
-    const canIssue=(()=>{try{return can("sys.admin")||myRole()==="hse"}catch(e){return false}})();
+    const canIssue=(()=>{try{return can("ppe.issue")}catch(e){return false}})();
     if(canIssue)T.push({f:"day",i:"box",t:"إذن صرف مهمات",d:"صرف مهمات وقاية لعامل",fn:"issueForm()"});
     if(canFA)T.push({f:"emg",i:"fa",t:"حالة إسعاف أولية",d:"إصابة بسيطة اتعالجت في الموقع",fn:"faForm()",n:faToday||""});
     if(ed("forms")){
