@@ -2369,7 +2369,7 @@ function hseFinal(){const a=myAccess();return !!a&&(can("ptw.final")||tabLevel("
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.241";
+const APP_VER="8.9.242";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -2638,8 +2638,12 @@ function eqLastCard(id,k){const q=(S.equipment||[]).find(x=>x.id===id);if(!q)ret
   {const ks=[q.code,q.serial].map(inspCodeKey).filter(k=>k&&(typeof inspKeyUsable==="function"?inspKeyUsable(k):true));
    const m=(S.inspections||[]).filter(r=>ks.includes(inspCodeKey(r.code))).sort((a,b)=>inspOrd(b).localeCompare(inspOrd(a)))[0];
    const newest=li&&li.date||"";
-   /* آخر فحص مالوش نموذج كامل؟ نطبع شهادة من سجل المعدة بتاريخه هو — مش نموذج أقدم لناس تانية */
-   if(newest&&(!m||!m.date||m.date<newest))return eqHistPrint(id,newest);
+   /* 8.9.242: المنظومة ماتطبعش غير نماذج الشركة المعتمدة. فمينفعش نطبع نموذج أقدم
+      كأنه فحص النهارده، ولا نولّد شهادة من تصميمنا — دي ورقة ملهاش أساس معتمد.
+      لو آخر فحص مالوش نموذج رسمي، بنفتح قائمة نماذج المعدة ونقول السبب. */
+   if(newest&&(!m||!m.date||m.date<newest)){
+     toast(`فحص ${fmtDate(newest)} اتسجّل من غير نموذج رسمي — دي نماذج المعدة الموجودة`);
+     return eqFormsSheet(id)}
    if(m)return inspPrint(m.id);
    }
   return eqFormsSheet(id)}
@@ -8996,58 +9000,6 @@ async function inspAttachmentPages(x){
   return out;
 }
 
-/* ===== 8.9.240: شهادة فحص من سجل المعدة نفسه =====
-   الفحص السريع (eqInspect) بيكتب سطر في equipment.insp وبس — مابيعملش نموذج كامل في
-   S.inspections. فلما كنا ندوّر على «آخر كارت» مابنلاقيش ورق لآخر فحص، وكنا بنطبع أقدم
-   نموذج موجود للمعدة — فيطلع بتاريخ وتوقيعات ناس تانية كأنه فحص النهارده.
-   مابينفعش نولّد F-HSE-18-01 من الفحص السريع، لأن النموذج الرسمي فيه 12 بند والفحص
-   السريع بياخد بند واحد — ده هيبقى تزوير لإجابات ما اتسألتش. فبنطبع بدلها شهادة
-   بتقول بالظبط اللي اتسجّل: البنود اللي اتفحصت فعلًا، القرار، الملاحظات، التوقيع، والمعتمد. */
-function eqHistCardHTML(q,h){
-  const K=EQ_K[q.kind]||{checks:[],one:"معدة"};
-  const E=(typeof estab==="function")?estab():{};
-  const dec=(typeof INSP_DECIDE!=="undefined"&&INSP_DECIDE[h.decision])||null;
-  const row=(l,v)=>`<tr><th style="text-align:right;background:#f3f6fa;padding:1.6mm 2mm;width:38mm;font-size:9.5pt">${esc(l)}</th><td style="padding:1.6mm 2mm;font-size:9.5pt">${esc(v||"—")}</td></tr>`;
-  const checks=(K.checks||[]).map(([k,l])=>{
-    const bad=h.res&&h.res[k]==="nok";
-    return `<tr><td style="padding:1.6mm 2mm;font-size:9.5pt">${esc(l)}</td>
-      <td style="text-align:center;padding:1.6mm;width:22mm;font-size:11pt">${bad?"":"✔"}</td>
-      <td style="text-align:center;padding:1.6mm;width:22mm;font-size:11pt;color:#a32020">${bad?"✔":""}</td></tr>`}).join("");
-  const appr=h.review&&h.review.status==="approved"?h.review:null;
-  return `<div class="dpage"><div class="frame">
-    ${dHead("شهادة فحص دوري — "+(K.one||""),"سجل المعدة · "+(q.name||q.code||q.serial||""))}
-    <table style="width:100%;border-collapse:collapse;border:1px solid #999;margin-top:3mm">
-      ${row("نوع المعدة",K.one)}${row("الاسم / النوع",q.name||"")}
-      ${row("الكود / المسلسل",q.code||q.serial||"")}${row("المكان",q.place||"")}
-      ${row("تاريخ الفحص",(typeof fmtDate==="function")?fmtDate(h.date):h.date)}
-      ${row("القائم بالفحص",h.by||"")}
-      ${row("موعد الفحص القادم",h.next?fmtDate(h.next):"")}
-    </table>
-    <table style="width:100%;border-collapse:collapse;border:1px solid #999;margin-top:3mm">
-      <tr style="background:#f3f6fa"><th style="padding:1.6mm 2mm;font-size:9.5pt;text-align:right">بنود الفحص المسجّلة</th>
-          <th style="padding:1.6mm;font-size:9.5pt">صالح</th><th style="padding:1.6mm;font-size:9.5pt">غير صالح</th></tr>
-      ${checks||'<tr><td colspan="3" style="padding:2mm;font-size:9.5pt">—</td></tr>'}
-    </table>
-    ${dec?`<div style="margin-top:3mm;padding:2mm;border:1px solid #999;font-size:10pt"><b>قرار صلاحية المعدة:</b> ${esc(dec.ar)}${h.decisionBy?` — ${esc(h.decisionBy)}`:""}</div>`:""}
-    <div style="margin-top:3mm;padding:2mm;border:1px solid #999;min-height:14mm;font-size:9.5pt"><b>ملاحظات:</b> ${esc(h.notes||"—")}</div>
-    <table style="width:100%;border-collapse:collapse;border:1px solid #999;margin-top:4mm;table-layout:fixed">
-      <tr>${sigCell("القائم بالفحص",h.by||"",h.sigImg||"")}
-          ${sigCell("المعتمد",appr?(appr.byName||appr.name||""):"",appr?(appr.signature||""):"")}</tr>
-    </table>
-    ${h.photos&&h.photos.length?`<div style="margin-top:2mm;font-size:9pt">مرفق ${h.photos.length} صورة فحص داخل المنظومة.</div>`:""}
-    <div style="margin-top:3mm;font-size:8.5pt;color:#555">الشهادة دي مولّدة من سجل المعدة في المنظومة، مش من نموذج F-HSE-18-01 الورقي.</div>
-    ${dFoot("سجل المعدة · "+(q.code||q.serial||""),1,1)}
-  </div></div>`;
-}
-async function eqHistPrint(id,date){
-  const q=(S.equipment||[]).find(x=>x.id===id);if(!q){toast("المعدة مش موجودة");return}
-  const h=(q.insp||[]).find(x=>x.date===date)||lastInsp(q);
-  if(!h){toast("مفيش فحص مسجّل للمعدة دي");return}
-  const V=openViewer(`شهادة فحص ${q.code||q.serial||""} · ${fmtDate(h.date)}`,{filename:`شهادة فحص ${q.code||q.serial||""} ${h.date}.pdf`});
-  try{const pages=await htmlCanvases(eqHistCardHTML(q,h));
-    if(pages&&pages.length)V.setPages(pages);else V.setHtml(eqHistCardHTML(q,h));
-  }catch(e){console.error(e);try{V.setHtml(eqHistCardHTML(q,h))}catch(e2){V.fail()}}
-}
 async function inspPrint(id){
   const x=S.inspections?.find(r=>r.id===id);
   if(!x){toast("الفحص مش موجود");return}
