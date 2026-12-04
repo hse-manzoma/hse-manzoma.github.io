@@ -2291,7 +2291,7 @@ function sigPadBind(c){
     async useSaved(){const sv=await mySig();if(!sv)return false;
       await new Promise(res=>{const im=new Image();im.onload=()=>{g.clearRect(0,0,c.width,c.height);
         const k=Math.min(c.width*0.9/im.width,c.height*0.9/im.height);
-        g.drawImage(im,(c.width-im.width*k)/2,(c.height-im.height*k)/2,im.width*k,im.height*k);dirty=true;_note("✍️ ده توقيعك المحفوظ — دوس «مسح» ووقّع تاني لو حابب");res()};im.onerror=()=>res();im.src=sv});
+        g.drawImage(im,(c.width-im.width*k)/2,(c.height-im.height*k)/2,im.width*k,im.height*k);dirty=true;_note("✍️ ده التوقيع المحفوظ لحساب «"+(function(){try{const pr=(S.profiles||[]).find(x=>x.id===ME.id);const e=pr&&typeof emp==="function"?emp(pr.emp_id):null;return (e&&e.name)||(pr&&pr.username)||"الحساب ده"}catch(x){return "الحساب ده"}})()+"» — لو مش توقيعك دوس «مسح» ووقّع إنت");res()};im.onerror=()=>res();im.src=sv});
       return true},
     png(){
       if(!dirty)return "";
@@ -2369,7 +2369,7 @@ function hseFinal(){const a=myAccess();return !!a&&(can("ptw.final")||tabLevel("
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.237";
+const APP_VER="8.9.238";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -6377,7 +6377,10 @@ async function mySig(){
   if(_sigP)return _sigP;
   _sigP=(async()=>{let v="",failed=false;
     try{const s=await db.doc("private/sig_"+ME.id).get();if(s.exists)v=s.data()?.img||""}catch(e){failed=true}
-    if(!v&&isOwner){try{v=await sigSrc()}catch(e){}}
+    /* 8.9.238 — عيب خطير: لو الحساب مالوش توقيع محفوظ، كان بيرجّع توقيع من مخزن
+       «private/signature» المشترك (sigSrc بترجّع أول قيمة فيه) — يعني توقيع شخص تاني
+       بيتحط تلقائي في لوحة التوقيع وينحفظ على النموذج باسم اللي داخل. اتشال خالص:
+       مافيش توقيع بيتحمّل غير توقيع صاحب الحساب نفسه من private/sig_<uid>. */
     if(v){try{v=await sigLite(v)}catch(e){}}
     if(!failed||v)MYSIG=v;_sigP=null;return v})();
   return _sigP}
