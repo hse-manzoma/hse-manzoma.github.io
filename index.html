@@ -1604,6 +1604,10 @@ function fillLeaves(el){
   const L=S.leaves.filter(l=>l.kind==="leave"&&matchLeave(l)&&(!filterEid||l.empId===filterEid)).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
   const totalDays=L.reduce((s,l)=>s+num(l.days),0);
   el.innerHTML=`<div class="grid g2">
+    <div class="card" style="grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <b class="grow" style="font-size:13.5px">نماذج الموارد البشرية — إجازات · تكليفات · مأموريات · أذونات</b>
+      ${can("export.bulk")?`<button type="button" class="btn sm primary" onclick="hrPackSheet()" title="نماذج PDF + المرفقات الأصلية في ملف ZIP">📦 تحميل بمرفقاتها</button>`:'<span class="muted" style="font-size:12.5px">التحميل الجماعي للأدمن وأخصائي السلامة</span>'}
+    </div>
     <div class="card"><h3>أرصدة الإجازات المتبقية${filterEid?` <span class="muted" style="font-weight:400;font-size:13px">· ${empName(filterEid)}</span>`:""}</h3>${team.length?`<div class="tbl" style="border:0"><table><thead><tr><th>الاسم</th><th class="n">عارضة</th><th class="n">اعتيادي</th></tr></thead><tbody>${team.map(e=>`<tr><td>${esc(e.name)}</td><td class="n ${num(e.casual)<=0?"stock-low":""}">${num(e.casual)}</td><td class="n ${num(e.annual)<=0?"stock-low":""}">${num(e.annual)}</td></tr>`).join("")}</tbody></table></div><p class="muted" style="font-size:12.5px">الرصيد بيتخصم لوحده لما تسجّل إجازة. تعديل الرصيد من «الموظفين».</p>`:emptyState("مفيش فريق سلامة","")}</div>
     <div class="card">${filterEid&&can("export.bulk")?`<button type="button" class="btn sm primary" style="float:left;margin-inline-start:8px" onclick="empAllDownload('${filterEid}')" title="كل إجازات وتكليفات ومأموريات وأذونات الموظف بمرفقاتها + ملفه">📦 تحميل كل ما يخص ${esc(empName(filterEid))}</button>`:""}<h3>${leaveLabel}${L.length?` <span class="muted" style="font-weight:400;font-size:13px">(${L.length} إجازة · ${totalDays} يوم)</span>`:""}</h3>${L.length?`<div class="list">${L.map(l=>{const calcDays=l.date&&l.to?daysBetween(l.date,l.to):num(l.days);const dispDays=calcDays||num(l.days);return`<div class="li" style="cursor:pointer" title="اضغط لعرض نموذج الإجازة ومرفقاته" onclick="if(!event.target.closest('button,a'))printLeave('${l.id}')"><div class="grow"><div class="t">${esc(empName(l.empId))}</div><div class="s">${LEAVE_T[l.leaveType]||""} · ${fmtDate(l.date)}${l.to&&l.to!==l.date?" ← "+fmtDate(l.to):""}${l.note?" · "+esc(l.note):""}</div></div><span class="num ${!num(l.days)&&dispDays?"stock-low":""}" title="${!num(l.days)&&dispDays?"الأيام محسوبة من التاريخ — اضغط تعديل لحفظها":""}">${dispDays} يوم</span><button class="btn ghost sm" onclick="printLeave('${l.id}')">👁 عرض</button><button class="btn ghost sm" onclick="leaveEdit('${l.id}')">✏️ تعديل</button>${attBtn("leaves",l.id,l)}${canDelete?`<button class="btn ghost sm danger" onclick="leaveDel('${l.id}')">مسح</button>`:""}</div>`}).join("")}</div>`:emptyState("مفيش إجازات","")}</div>
   </div>`;
@@ -2369,7 +2373,7 @@ function hseFinal(){const a=myAccess();return !!a&&(can("ptw.final")||tabLevel("
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.244";
+const APP_VER="8.9.245";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -12563,12 +12567,16 @@ function uwCollect(U,cats,from,to){
   if(cats.includes("duties"))out.duties=(S.leaves||[]).filter(x=>x.kind&&x.kind!=="leave"&&inP(x.date)&&uwOwn(U,"duties",x));
   for(const k in out)out[k].sort((a,b)=>String(a.date||a.startDate||"").localeCompare(String(b.date||b.startDate||"")));
   return out}
-function uwSheet(){
-  const t=today(),from0=t.slice(0,4)+"-01-01",U=uwUsers();
-  const chk=(id,L,all)=>`<div id="${id}" style="display:flex;flex-wrap:wrap;gap:6px;max-height:210px;overflow:auto;padding:2px"><button type="button" class="chipbtn" onclick="document.querySelectorAll('#${id} input').forEach(i=>i.checked=true)">✔ الكل</button><button type="button" class="chipbtn" onclick="document.querySelectorAll('#${id} input').forEach(i=>i.checked=false)">✖ مسح</button>${L.map(([v,x])=>`<label class="chipbtn" style="cursor:pointer;display:inline-flex;gap:5px;align-items:center"><input type="checkbox" value="${esc(v)}" ${all?"checked":""} style="width:auto;margin:0">${esc(x)}</label>`).join("")}</div>`;
-  openSheet("📦 تحميل أعمال المستخدمين",`<div class="form">
+/* 8.9.245: بقت تقبل تجهيز مسبق — الأصناف والفترة — عشان تتفتح من صفحة الإجازات
+   على نماذج HR بالشهر المعروض من غير ما يعيد الاختيار من الأول. */
+function uwSheet(opt){
+  opt=opt||{};
+  const t=today(),from0=opt.from||(t.slice(0,4)+"-01-01"),to0=opt.to||t,U=uwUsers();
+  const PRE=Array.isArray(opt.cats)&&opt.cats.length?opt.cats:null;
+  const chk=(id,L,all)=>`<div id="${id}" style="display:flex;flex-wrap:wrap;gap:6px;max-height:210px;overflow:auto;padding:2px"><button type="button" class="chipbtn" onclick="document.querySelectorAll('#${id} input').forEach(i=>i.checked=true)">✔ الكل</button><button type="button" class="chipbtn" onclick="document.querySelectorAll('#${id} input').forEach(i=>i.checked=false)">✖ مسح</button>${L.map(([v,x])=>`<label class="chipbtn" style="cursor:pointer;display:inline-flex;gap:5px;align-items:center"><input type="checkbox" value="${esc(v)}" ${(id==="uwCats"&&PRE)?(PRE.includes(v)?"checked":""):(all?"checked":"")} style="width:auto;margin:0">${esc(x)}</label>`).join("")}</div>`;
+  openSheet(opt.title||"📦 تحميل أعمال المستخدمين",`<div class="form">
     <div class="full muted" style="font-size:13px">بيطلع ملف ZIP: فولدر لكل مستخدم، وجواه فولدر لكل صنف (تصاريح، نماذج، فحوصات، إجازات، تكليفات) فيه ملفات PDF للمستندات ومرفقاتها، وملخص Excel. الفترة بتتحسب على تاريخ المستند.</div>
-    ${f("من تاريخ","from",{type:"date",value:from0,req:true})}${f("إلى تاريخ","to",{type:"date",value:t,req:true})}
+    ${f("من تاريخ","from",{type:"date",value:from0,req:true})}${f("إلى تاريخ","to",{type:"date",value:to0,req:true})}
     <div class="full"><label style="display:block;margin-bottom:4px">المستخدمين (اختار واحد أو أكتر)</label>${chk("uwUsers",U.map(u=>[u.pid,u.name]),false)}</div>
     <div class="full"><label style="display:block;margin-bottom:4px">الأصناف</label>${chk("uwCats",UW_CATS,true)}</div>
     ${f("المرفقات الأصلية","raw",{value:"1",full:true,opts:[["1","نعم — صور وملفات المرفقات في فولدر جنب كل مستند"],["","لا — ملفات PDF بس (الصور اللي جوة المستند بتبان فيه)"]]})}
@@ -12576,6 +12584,16 @@ function uwSheet(){
     const ids=[...document.querySelectorAll("#uwUsers input:checked")].map(i=>i.value),cats=[...document.querySelectorAll("#uwCats input:checked")].map(i=>i.value);
     if(!ids.length)return "اختار مستخدم واحد على الأقل";if(!cats.length)return "اختار صنف واحد على الأقل";
     return await uwRun(ids,cats,fd.from,fd.to,!!fd.raw)},"تنزيل ZIP")}
+/* 8.9.245: نماذج HR بمرفقاتها من صفحة الإجازات — نفس ماكينة uwSheet بس مجهّزة
+   على صنفي الإجازات والتكليفات وعلى الشهر/السنة المعروضة في الصفحة. */
+function hrPackSheet(){
+  if(!can("export.bulk")){toast("التحميل الجماعي للأدمن وأخصائي السلامة");return}
+  const m=ui.leaveMonth||thisMonth(),isY=String(m).length===4;
+  let from,to;
+  if(isY){from=m+"-01-01";to=m+"-12-31"}
+  else{from=m+"-01";const [y,mo]=String(m).split("-").map(Number);to=m+"-"+String(new Date(y,mo,0).getDate()).padStart(2,"0")}
+  uwSheet({cats:["leaves","duties"],from,to,title:`📦 نماذج HR بمرفقاتها — ${isY?"سنة "+m:monthName(m)}`});
+}
 async function uwRun(ids,cats,from,to,raw){return uwRunUsers(uwUsers().filter(u=>ids.includes(u.pid)),cats,from,to,raw)}
 async function uwRunUsers(users,cats,from,to,raw,zipName){
   try{await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js")}catch(e){return "معرفتش أحمّل أداة الضغط"}
@@ -12601,7 +12619,7 @@ async function uwRunUsers(users,cats,from,to,raw,zipName){
   const blob=await zip.generateAsync({type:"blob"});
   await pgSaveBlob(blob,zipName||`أعمال المستخدمين ${from} إلى ${to}.zip`);
   if(failed)toast(`${failed} ملف ما اتجهّزش`);return null}
-{const _uwF=VIEWS.settings.fill;VIEWS.settings.fill=function(){_uwF.apply(this,arguments);if(!can("sys.admin")||!$("setBody")||$("uwCard"))return;
+{const _uwF=VIEWS.settings.fill;VIEWS.settings.fill=function(){_uwF.apply(this,arguments);if(!can("export.bulk")||!$("setBody")||$("uwCard"))return;   /* 8.9.245: قدرة التصدير الجماعي بدل الأدمن بس */
   const c=document.createElement("div");c.className="card";c.id="uwCard";c.style.marginTop="14px";
   c.innerHTML='<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div class="grow"><h3 style="margin:0 0 4px">📦 تحميل أعمال المستخدمين</h3><p class="muted" style="margin:0;font-size:13px">لكل مستخدم: فولدر لكل صنف (تصاريح · نماذج · فحوصات · إجازات · تكليفات) بمرفقاتها عن فترة.</p></div><button type="button" class="btn primary" onclick="uwSheet()">اختار وحمّل</button></div>';
   $("setBody").appendChild(c)}}
