@@ -2373,7 +2373,7 @@ function hseFinal(){const a=myAccess();return !!a&&(can("ptw.final")||tabLevel("
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.245";
+const APP_VER="8.9.246";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -3044,7 +3044,7 @@ function inspOnePerDay(list){
 }
 const resRows=(q,keys,n=12)=>inspOnePerDay(q.insp).sort((a,b)=>(a.date||"").localeCompare(b.date||"")).slice(-n).map(h=>{const r={date:h.date,by:h.by,notes:h.notes||"",sigImg:h.sigImg||h.sig_img||"",sigAt:h.sigAt||0,sigBy:h.sigBy||""};for(const k of keys)r[k]=h.res?.[k]||"";return r});
 function printExtCards(ids){const L=S.equipment.filter(q=>q.kind==="ext"&&q.active!==false&&(!ids||ids.includes(q.id)));if(!L.length){toast("مفيش طفايات");return}
-  printPages("كروت فحص الطفايات",async()=>{const cards=[];for(const q of L){const cv=await renderGeneric("F-HSE-10-02",{f:{serial:q.serial,type:EXT_T[q.type]||q.type,site:S.settings.project||"",cap:q.cap,place:q.place},rows:resRows(q,["body","press"])});cards.push(cv[0])}return compose(cards,4)},`كروت الطفايات ${today()}.pdf`)}
+  return printPages("كروت فحص الطفايات",async()=>{const cards=[];for(const q of L){const cv=await renderGeneric("F-HSE-10-02",{f:{serial:q.serial,type:EXT_T[q.type]||q.type,site:S.settings.project||"",cap:q.cap,place:q.place},rows:resRows(q,["body","press"])});cards.push(cv[0])}return compose(cards,4)},`كروت الطفايات ${today()}.pdf`)}
 /* ===== الكارت اليومي: شهر كامل يوم بيوم ===== */
 
 /* ===== إجراءات المعدة في مكان واحد بدل زحمة الأزرار في الصف ===== */
@@ -3172,11 +3172,11 @@ function printExtDailyAll(){
   },"عرض الكروت");
 }
 function printFireboxCards(ids){const L=S.equipment.filter(q=>q.kind==="firebox"&&q.active!==false&&(!ids||ids.includes(q.id)));if(!L.length){toast("مفيش صناديق");return}
-  printPages("كروت صناديق الإطفاء",async()=>{const out=[];for(const q of L){const cv=await renderGeneric("F-HSE-10-03",{f:{serial:q.serial,site:S.settings.project||"",place:q.place},rows:resRows(q,["body","lock","hose","nozzle","obst"])});out.push(...cv)}return out},`كروت صناديق الإطفاء ${today()}.pdf`)}
+  return printPages("كروت صناديق الإطفاء",async()=>{const out=[];for(const q of L){const cv=await renderGeneric("F-HSE-10-03",{f:{serial:q.serial,site:S.settings.project||"",place:q.place},rows:resRows(q,["body","lock","hose","nozzle","obst"])});out.push(...cv)}return out},`كروت صناديق الإطفاء ${today()}.pdf`)}
 function printExtList(){const L=S.equipment.filter(q=>q.kind==="ext"&&q.active!==false);
-  printPages("حصر وفحص طفايات الحريق",async()=>{const out=[];for(const part of chunk(L,15)){const cv=await renderGeneric("F-HSE-10-09",{f:{date:today(),inspector:lastInsp(part[0]||{})?.by||""},rows:part.map(q=>{const li=lastInsp(q);return {serial:q.serial,maker:q.maker,type:q.type,cap:q.cap,st:eqOk(q)===false?"nok":li?"ok":"",place:q.place,last:li?.date||"",notes:li?.notes||""}})});out.push(...cv)}return out},`حصر الطفايات ${today()}.pdf`)}
+  return printPages("حصر وفحص طفايات الحريق",async()=>{const out=[];for(const part of chunk(L,15)){const cv=await renderGeneric("F-HSE-10-09",{f:{date:today(),inspector:lastInsp(part[0]||{})?.by||""},rows:part.map(q=>{const li=lastInsp(q);return {serial:q.serial,maker:q.maker,type:q.type,cap:q.cap,st:eqOk(q)===false?"nok":li?"ok":"",place:q.place,last:li?.date||"",notes:li?.notes||""}})});out.push(...cv)}return out},`حصر الطفايات ${today()}.pdf`)}
 function printEmergList(){const L=S.equipment.filter(q=>q.kind==="emerg"&&q.active!==false);const y=today().slice(0,4);
-  printPages("حصر وفحص أجهزة الطوارئ "+y,async()=>{const out=[];for(const part of chunk(L,18)){const cv=await renderGeneric("F-HSE-10-01",{f:{date:today(),projName:S.settings.project||""},rows:part.map(q=>{const r={place:q.place,type:q.name,cap:q.cap};for(const h of q.insp||[])if((h.date||"").startsWith(y)){const m=+h.date.slice(5,7);r["m"+m]=h.res?.st==="nok"?"✗":"✓"}return r})});out.push(...cv)}return out},`حصر أجهزة الطوارئ ${y}.pdf`)}
+  return printPages("حصر وفحص أجهزة الطوارئ "+y,async()=>{const out=[];for(const part of chunk(L,18)){const cv=await renderGeneric("F-HSE-10-01",{f:{date:today(),projName:S.settings.project||""},rows:part.map(q=>{const r={place:q.place,type:q.name,cap:q.cap};for(const h of q.insp||[])if((h.date||"").startsWith(y)){const m=+h.date.slice(5,7);r["m"+m]=h.res?.st==="nok"?"✗":"✓"}return r})});out.push(...cv)}return out},`حصر أجهزة الطوارئ ${y}.pdf`)}
 function printMachineList(){const L=S.equipment.filter(q=>q.kind==="machine"&&q.active!==false);
   printPages("Machine Data Collecting",async()=>{const out=[];for(const part of chunk(L,56)){const cv=await renderGeneric("F-HSE-08-01",{f:{},rows:part.map(q=>({name:q.name,code:q.code,elec:q.elec,protect:q.protect,notes:q.notes}))});const used=Math.max(1,Math.ceil(part.length/14));out.push(...cv.slice(0,used))}return out},`Machine Data ${today()}.pdf`)}
 function printTag(id){const q=S.equipment.find(x=>x.id===id);if(!q)return;const li=lastInsp(q);if(!li){toast("سجّل فحص الأول");return}
@@ -4367,16 +4367,21 @@ function voucherSpec(key){
     filename:`اذن صرف ${e.name||""} ${d}.pdf`,
     miss:L.length>4?["النموذج بياخد 4 أصناف بس، الباقي محتاج إذن تاني"]:[]};
 }
+/* 8.9.246: الطابعات دي كانت بتنادي printDoc/printPages من غير await ولا return،
+   فالدالة بتخلص قبل ما الـPDF يتبني. تفاعليًا مش باين (العارض بيفتح بعدها بلحظة)،
+   لكن التحميل الجماعي بينادي الدالة وينتظرها وبعدين ياخد اللي اتجمّع — فكان بيلاقي
+   لستة فاضية ويعدّها «مانفعش». كان بيضرب: إذن الصرف، إذن الإجازة، كروت الطفايات
+   وصناديق الإطفاء، وحصر الطفايات وأجهزة الطوارئ. نماذج الفحص كانت شغالة لأنها بتعمل await. */
 async function printVoucher(key){
   const sp=voucherSpec(key);if(!sp){toast("الإذن مش موجود");return}
-  printDoc({title:sp.title,T:"IV",vals:sp.vals,miss:sp.miss,filename:sp.filename,rec:sp.head,
+  return printDoc({title:sp.title,T:"IV",vals:sp.vals,miss:sp.miss,filename:sp.filename,rec:sp.head,
     signCol:"ppe_moves",reopen:`printVoucher('${String(key).replace(/'/g,"\\'")}')`});
 }
 async function printLeave(id){
   const l=S.leaves.find(x=>x.id===id);if(!l)return;const e=emp(l.empId)||{};
   const fld=l.leaveType==="casual"?"casual":l.leaveType==="annual"?"annual":null;
   const vals={name:e.name||"",job:e.job||"",code:e.code||"",mobile:String(e.phone||"").replace(/^\+/,""),from:dmy(l.date,"-"),to:dmy(l.to||l.date,"-"),days:String(num(l.days)),reqDate:dmy(l.reqDate||l.date,"-"),today:dmy(l.printDate||today(),"-"),alt:l.alt?empName(l.alt):"",balance:fld&&l.balanceAfter!=null?String(l.balanceAfter):"",...execVals(e)};
-  printDoc({title:"طلب إجازة · "+(e.name||""),T:"VAC",vals,opt:{leader:isLeader(e),cond:l.leaveType==="other"?"other":l.leaveType},miss:l.alt?[]:["القائم بالعمل"],filename:`طلب اجازة ${e.name||""} ${l.date}.pdf`,rec:l,signCol:"leaves",reopen:`printLeave('${l.id}')`});
+  return printDoc({title:"طلب إجازة · "+(e.name||""),T:"VAC",vals,opt:{leader:isLeader(e),cond:l.leaveType==="other"?"other":l.leaveType},miss:l.alt?[]:["القائم بالعمل"],filename:`طلب اجازة ${e.name||""} ${l.date}.pdf`,rec:l,signCol:"leaves",reopen:`printLeave('${l.id}')`});
 }
 async function printPerm(id){
   const l=S.leaves.find(x=>x.id===id);if(!l)return;const e=emp(l.empId)||{};
