@@ -2373,7 +2373,7 @@ function hseFinal(){const a=myAccess();return !!a&&(can("ptw.final")||tabLevel("
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.246";
+const APP_VER="8.9.247";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -8155,7 +8155,15 @@ function periodBarHTML(ns,n){
     </div>
   </div>`;
 }
+/* 8.9.247: رقم «تحميل كل نماذج الصفحة» كان بيتحسب مرة واحدة وقت رسم الصفحة، وتغيير
+   الفترة مابيعيدش حسابه — فالزرار يقول 84 والشاشة تفتح بـ45. دلوقتي أي تغيير فترة
+   بيعيد تركيب الشريط. */
 function periodBind(ns,cb){
+  const _cb=cb;
+  cb=function(){const r=_cb&&_cb.apply(this,arguments);
+    try{if(r&&typeof r.then==="function")r.then(()=>setTimeout(pgBarMount,60),()=>{});
+        else setTimeout(pgBarMount,60)}catch(e){}
+    return r};
   document.querySelectorAll(`[data-pns="${ns}"]`).forEach(b=>b.onclick=()=>{periodSt(ns).mode=b.dataset.pmode;cb()});
   const inp=document.querySelector(`[data-pval="${ns}"]`);
   if(inp)inp.onchange=()=>{const p=periodSt(ns),v=inp.value;if(!v)return;if(p.mode==="day"||p.mode==="week")p.day=v;else if(p.mode==="month")p.month=v;else p.year=String(v).slice(0,4);cb()};
@@ -10282,20 +10290,28 @@ function pgAllDocs(){
 async function pgDownloadAllDocs(){if(!can("export.bulk")){toast("تحميل وتصدير النماذج والسجلات للأدمن والأخصائي فقط");return}
   const L=pgAllDocs();
   if(!L.length){toast("مفيش نماذج في الصفحة دي");return}
-  /* 8.9.244: كان بينزّل الكل ملف ملف — ٨٤ تنزيل بيغرقوا المتصفح، ومن غير أي تحديد.
-     دلوقتي: تحديد لكل نموذج + ملف ZIP واحد (الافتراضي) أو ملفات منفصلة.
-     وكمان: القائمة كانت بتعرض ١٥٠ بس وبتنزّل الكل — دلوقتي اللي بتشوفه هو اللي بينزل. */
+  /* 8.9.247: تصنيفات بعددها + الفترة المطبّقة ظاهرة.
+     «اللي شايفه ومعلّم عليه» هو اللي بينزل — عشان الفلترة متبقاش مضلّلة. */
   const CAP=600,shown=L.slice(0,CAP);
+  const CATS=(()=>{const m=new Map();
+    shown.forEach((p,i)=>{const k=p.title||"غير مصنّف";if(!m.has(k))m.set(k,[]);m.get(k).push(i)});
+    return [...m.entries()].sort((a,b)=>b[1].length-a[1].length)})();
+  const per=(typeof pgNativePeriod==="function"&&!pgNativePeriod()&&typeof periodSummary==="function")?periodSummary(pgNS()):"";
   openSheet(`تحميل نماذج الصفحة (${L.length})`,`
-    <div class="banner">علّم على اللي عايزه، وبعدين اختار <b>ملف ZIP واحد</b> (الأفضل للعدد الكبير) أو ملفات منفصلة.${L.length>CAP?` <b>ملاحظة:</b> بيظهر أول ${CAP} من ${L.length}.`:""}</div>
+    <div class="banner">علّم على اللي عايزه — <b>اللي ظاهر ومعلّم عليه هو اللي بينزل</b>. اختار <b>ملف ZIP واحد</b> للعدد الكبير.${per?`<div style="margin-top:4px">📅 الفترة المطبّقة: <b>${esc(per)}</b></div>`:""}${L.length>CAP?`<div style="margin-top:4px"><b>ملاحظة:</b> بيظهر أول ${CAP} من ${L.length}.</div>`:""}</div>
+    <div style="margin-top:10px"><b style="font-size:13px">التصنيف</b>
+      <div class="chips" id="pgCats" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
+        <button type="button" class="chipbtn" data-cat="" aria-pressed="true">الكل (${shown.length})</button>
+        ${CATS.map(([k,ix])=>`<button type="button" class="chipbtn" data-cat="${esc(k)}" aria-pressed="false">${esc(k)} (${ix.length})</button>`).join("")}
+      </div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">
-      <button type="button" class="btn sm" id="pgSelAll">✔ تحديد الكل</button>
+      <button type="button" class="btn sm" id="pgSelAll">✔ تحديد الظاهر</button>
       <button type="button" class="btn sm" id="pgSelNone">✕ إلغاء التحديد</button>
       <input id="pgSelQ" placeholder="بحث في القائمة…" autocomplete="off" style="flex:1;min-width:140px;padding:7px 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--surface);font:inherit;color:var(--ink);font-size:13px">
       <b id="pgSelN" style="font-size:13px"></b>
     </div>
     <div id="pgProg"></div>
-    <div class="list" id="pgSelList" style="max-height:40vh;overflow:auto;margin-top:10px">${shown.map((p,i)=>`<div class="li" data-pgrow="${i}"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;flex:1;min-width:0"><input type="checkbox" class="pgSelBox" data-i="${i}" checked><span class="grow" style="min-width:0"><span class="t" style="display:block">${esc(p.label.slice(0,70))}</span><span class="s" style="display:block">${esc(p.title||"")}</span></span></label><button type="button" class="btn ghost sm" onclick="pgPreviewSel('a',${i})" title="اعرض النموذج">👁</button></div>`).join("")}</div>
+    <div class="list" id="pgSelList" style="max-height:40vh;overflow:auto;margin-top:10px">${shown.map((p,i)=>`<div class="li" data-pgrow="${i}" data-cat="${esc(p.title||"غير مصنّف")}"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;flex:1;min-width:0"><input type="checkbox" class="pgSelBox" data-i="${i}" checked><span class="grow" style="min-width:0"><span class="t" style="display:block">${esc(p.label.slice(0,70))}</span><span class="s" style="display:block">${esc(p.title||"")}</span></span></label><button type="button" class="btn ghost sm" onclick="pgPreviewSel('a',${i})" title="اعرض النموذج">👁</button></div>`).join("")}</div>
     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
       <button type="button" class="btn primary grow" id="pgGoZip">🗜️ تنزيل ملف ZIP واحد</button>
       <button type="button" class="btn grow" id="pgGoAll">⬇ ملفات منفصلة</button>
@@ -10303,24 +10319,35 @@ async function pgDownloadAllDocs(){if(!can("export.bulk")){toast("تحميل و�
   `,async()=>null,"إغلاق");
   window.__pgSel=Object.assign(window.__pgSel||{},{PR:shown});
   const box=()=>[...document.querySelectorAll(".pgSelBox")];
-  const picked=()=>box().filter(b=>b.checked).map(b=>shown[+b.dataset.i]).filter(Boolean);
+  const rowOf=b=>b.closest(".li");
+  const visible=b=>{const r=rowOf(b);return r&&r.style.display!=="none"};
+  const picked=()=>box().filter(b=>b.checked&&visible(b)).map(b=>shown[+b.dataset.i]).filter(Boolean);
   const zipBtn=document.getElementById("pgGoZip"),allBtn=document.getElementById("pgGoAll");
   const count=()=>{const n=picked().length;const el=document.getElementById("pgSelN");
-    if(el)el.textContent=`${n} محدد`;
+    if(el)el.textContent=`${n} هينزل`;
     if(zipBtn){zipBtn.disabled=!n;zipBtn.textContent=n?`🗜️ تنزيل ${n} في ملف ZIP واحد`:"🗜️ تنزيل ملف ZIP واحد"}
     if(allBtn){allBtn.disabled=!n;allBtn.textContent=n?`⬇ ${n} ملف منفصل`:"⬇ ملفات منفصلة"}};
+  let cat="";
+  const applyView=()=>{const t=normName((document.getElementById("pgSelQ")||{}).value||"");
+    document.querySelectorAll("#pgSelList .li").forEach(r=>{const i=+r.dataset.pgrow,p=shown[i];
+      const okCat=!cat||r.dataset.cat===cat;
+      const okQ=!t||normName((p?.label||"")+" "+(p?.title||"")).includes(t);
+      r.style.display=(okCat&&okQ)?"":"none"});
+    count()};
+  document.querySelectorAll("#pgCats [data-cat]").forEach(b=>b.onclick=()=>{
+    cat=b.dataset.cat||"";
+    document.querySelectorAll("#pgCats [data-cat]").forEach(x=>x.setAttribute("aria-pressed",String((x.dataset.cat||"")===cat)));
+    applyView()});
   box().forEach(b=>b.onchange=count);
   const sa=document.getElementById("pgSelAll"),sn=document.getElementById("pgSelNone");
-  if(sa)sa.onclick=()=>{box().forEach(b=>{if(b.closest(".li").style.display!=="none")b.checked=true});count()};
-  if(sn)sn.onclick=()=>{box().forEach(b=>b.checked=false);count()};
+  if(sa)sa.onclick=()=>{box().forEach(b=>{if(visible(b))b.checked=true});count()};
+  if(sn)sn.onclick=()=>{box().forEach(b=>{if(visible(b))b.checked=false});count()};
   const q=document.getElementById("pgSelQ");
-  if(q)q.oninput=()=>{const t=normName(q.value);
-    document.querySelectorAll("#pgSelList .li").forEach(r=>{const i=+r.dataset.pgrow,p=shown[i];
-      r.style.display=(!t||normName((p?.label||"")+" "+(p?.title||"")).includes(t))?"":"none"})};
+  if(q)q.oninput=applyView;
   const lock=()=>{if(zipBtn)zipBtn.disabled=true;if(allBtn)allBtn.disabled=true;box().forEach(b=>b.disabled=true)};
-  if(zipBtn)zipBtn.onclick=()=>{const L2=picked();if(!L2.length)return;lock();pgZipPrintable(L2,`نماذج ${TAB_NAMES[tab]||""} ${today()}`)};
+  if(zipBtn)zipBtn.onclick=()=>{const L2=picked();if(!L2.length)return;lock();pgZipPrintable(L2,`${cat||"نماذج"} ${TAB_NAMES[tab]||""} ${today()}`)};
   if(allBtn)allBtn.onclick=()=>{const L2=picked();if(!L2.length)return;lock();pgEachPrintable(L2)};
-  count();
+  applyView();
 }
 
 /* ======================================================================
