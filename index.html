@@ -1862,7 +1862,8 @@ const actMine=a=>{if(!ownScope())return true;const me=myEmpId();if(me&&a.ownerId
   const r=a.recId?S.records.find(x=>x.id===a.recId):null;return !!(r&&mineRec(r))};
 /* السجل نفسه: يظهر للمستخدم المقيّد لو يخصه (كاتبه/مذكور فيه/مستني توقيعه أو مراجعته) — والتعديل بيحتاج صلاحية «النماذج» إضافة وتعديل */
 const actOwnsRec=r=>{const me=myEmpId(),mn=myNameN();return (S.actions||[]).some(a=>String(a.id).startsWith(r.id+"_")&&((me&&a.ownerId===me)||(mn&&a.ownerName&&normName(a.ownerName).includes(mn))))};
-const recVisible=r=>!(r?.form==="F-HSE-03-01"&&!!myProfile()&&!can("incident.form.view"))&&(!ownScope()||mineRec(r)||actOwnsRec(r)||(typeof recTodoFor==="function"&&!!recTodoFor(r,ME.id,{gate:false}))||(()=>{const mn=myNameN();return !!mn&&normName(String(r.f?.resp||"")).includes(mn)})());
+/* 8.9.251: المراقب مايشوفش بلاغات غيره، بس لازم يشوف بلاغه هو عشان يعدّل عليه */
+const recVisible=r=>!(r?.form==="F-HSE-03-01"&&!!myProfile()&&!can("incident.form.view")&&!mineRec(r))&&(!ownScope()||mineRec(r)||actOwnsRec(r)||(typeof recTodoFor==="function"&&!!recTodoFor(r,ME.id,{gate:false}))||(()=>{const mn=myNameN();return !!mn&&normName(String(r.f?.resp||"")).includes(mn)})());
 const recEditable=r=>!ownScope()||(mineRec(r)&&allowedTabs().includes("forms")&&["edit","full"].includes(tabLevel("forms")));
 const mineRec=r=>{
   if(!ownScope())return true;
@@ -2373,7 +2374,7 @@ function hseFinal(){const a=myAccess();return !!a&&(can("ptw.final")||tabLevel("
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.250";
+const APP_VER="8.9.251";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -9593,12 +9594,12 @@ function eqByFormHTML(){
   const orphan={};for(const x of (S.inspections||[])){const c=inspCodeKey(x.code);if(!c||!x.equipType)continue;const has=act.some(q=>inspCodeKey(q.code||q.serial)===c&&inspTN(eqTypeOf(q))===inspTN(x.equipType));if(!has){const k=x.equipType+"\u0001"+String(x.code).trim();(orphan[k]=orphan[k]||{type:x.equipType,code:String(x.code).trim(),n:0}).n++}}
   const O=Object.values(orphan).sort((a,b)=>a.type.localeCompare(b.type,"ar")||a.code.localeCompare(b.code,"ar",{numeric:true}));
   const orphanHTML=O.length&&canWrite?`<section class="card" style="margin:12px 0;border-inline-start:4px solid var(--warn)"><h3 style="margin:0 0 6px">فحوصات على أكواد مالهاش معدة مسجّلة (${O.length})</h3><p class="muted" style="font-size:13px;margin:0 0 8px">سجّل المعدة بنفس الكود عشان الفحوصات دي تبقى في سجلها، أو غيّر الكود من «ربط فحوصات سابقة».</p><div class="list">${O.slice(0,60).map(o=>`<div class="li"><div class="grow"><div class="t">${esc(eqShortName(o.type))} · ${esc(o.code)}</div><div class="s">${o.n} نموذج فحص</div></div><button class="btn sm" onclick="eqPeriodicForm('',{type:'${esc(o.type).replace(/'/g,"\\'")}',code:'${esc(o.code).replace(/'/g,"\\'")}'})">➕ سجّل المعدة</button></div>`).join("")}</div></section>`:"";
-  return `<div class="filters" style="flex-wrap:wrap;gap:8px;margin:12px 0"><select id="eqTypeSel" aria-label="نوع المعدة" style="min-width:220px"><option value="">كل الأنواع (${types.length})</option>${types.map(t=>`<option value="${esc(t)}" ${t===sel?"selected":""}>${esc(t)}</option>`).join("")}</select><input id="eqQ" type="search" value="${esc(ui.eqQ||"")}" placeholder="ابحث بالكود أو المكان" style="flex:1;min-width:180px">${canWrite?`<button class="btn primary" onclick="eqPeriodicForm('',{type:ui.eqType||''})">➕ إضافة معدة للفحص الدوري</button>`:""}</div>`+(sections||`<div class="empty">لسه مفيش معدات مسجّلة بالطريقة دي. اضغط «إضافة معدة للفحص الدوري»، اختار النوع واكتب الكود.</div>`)+orphanHTML}
+  return `<div class="filters" style="flex-wrap:wrap;gap:8px;margin:12px 0"><select id="eqTypeSel" aria-label="نوع المعدة" style="min-width:220px"><option value="">كل الأنواع (${types.length})</option>${types.map(t=>`<option value="${esc(t)}" ${t===sel?"selected":""}>${esc(t)}</option>`).join("")}</select><input id="eqQ" type="search" value="${esc(ui.eqQ||"")}" placeholder="ابحث بالكود أو المكان" style="flex:1;min-width:180px">${canWrite&&can("equip.manage")?`<button class="btn primary" onclick="eqPeriodicForm('',{type:ui.eqType||''})">➕ إضافة معدة للفحص الدوري</button>`:""}</div>`+(sections||`<div class="empty">لسه مفيش معدات مسجّلة بالطريقة دي. اضغط «إضافة معدة للفحص الدوري»، اختار النوع واكتب الكود.</div>`)+orphanHTML}
 function inspPrefillOpen(type,code){window.inspPrefillCode=code;try{inspForm(type)}finally{setTimeout(()=>{window.inspPrefillCode=""},0)}}
 {const _ef=VIEWS.equip.fill;VIEWS.equip.fill=function(){
   if(ui.eqKind==="byForm"){const body=$("eqBody");if(body){body.innerHTML=eqByFormHTML();const s=$("eqTypeSel");if(s)s.onchange=()=>{ui.eqType=s.value;refresh()};const i=$("eqQ");if(i)i.oninput=()=>{ui.eqQ=i.value;clearTimeout(i._t);i._t=setTimeout(()=>{refresh();const n=$("eqQ");if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},250)}}}
   else _ef.call(this);
-  const b=$("eqBody");if(b&&!$("eqByFormNav")){b.insertAdjacentHTML("beforebegin",`<div id="eqByFormNav" class="filters" style="gap:8px;margin:0 0 10px"><button type="button" class="chipbtn" aria-pressed="${ui.eqKind==="byForm"}" onclick="eqSelect('byForm')">🗂 المعدات حسب نموذج الفحص</button>${canWrite?`<button type="button" class="btn primary" onclick="eqPeriodicForm('')">➕ إضافة معدة للفحص الدوري</button>`:""}</div>`)}
+  const b=$("eqBody");if(b&&!$("eqByFormNav")){b.insertAdjacentHTML("beforebegin",`<div id="eqByFormNav" class="filters" style="gap:8px;margin:0 0 10px">${can("equip.manage")?`<button type="button" class="chipbtn" aria-pressed="${ui.eqKind==="byForm"}" onclick="eqSelect('byForm')">🗂 المعدات حسب نموذج الفحص</button>`:""}${canWrite&&can("equip.manage")?`<button type="button" class="btn primary" onclick="eqPeriodicForm('')">➕ إضافة معدة للفحص الدوري</button>`:""}</div>`)}
   else if(b){const x=$("eqByFormNav");const c=x&&x.querySelector(".chipbtn");if(c)c.setAttribute("aria-pressed",String(ui.eqKind==="byForm"))}}}
 /* ---- v8.2: صفحة المعدات أبسط — قائمة نوع واحدة بدل ١١ شريحة ---- */
 {const _ef2=VIEWS.equip.fill;VIEWS.equip.fill=function(){const r=_ef2.apply(this,arguments);
@@ -12582,6 +12583,7 @@ async function eqReportRun(fd){
   const per=`${fmtDate(from)} إلى ${fmtDate(to)}`;
   await pgSaveBlob(xlsxPro([{name:"حصر المعدات",title:"حصر المعدات وتواريخ الفحص",subtitle:_xlStamp("الفترة: "+per),rows:rows.map((r,i)=>({"م":i+1,...r})),land:true},{name:"سجل الفحوصات",title:"سجل الفحوصات",subtitle:_xlStamp("الفترة: "+per),rows:log,land:true}],{}),base+".xlsx");return null}
 {const _ef=VIEWS.equip.fill;VIEWS.equip.fill=function(){_ef.apply(this,arguments);const b=$("eqBody");if(!b||$("eqRepBar"))return;
+  if(!can("equip.manage"))return;   /* 8.9.251: الحصر وإضافة المعدات لمشرفي السلامة والأدمن */
   const d=document.createElement("div");d.id="eqRepBar";d.className="filters";d.style.cssText="flex-wrap:wrap;margin:0 0 10px";d.innerHTML=`<button type="button" class="btn primary" onclick="eqReportSheet()">📊 حصر المعدات وتواريخ الفحص</button><span class="muted" style="font-size:12.5px">تنزيل Excel / PDF، أو PDF نماذج الفحص عن فترة تحددها</span>`;b.prepend(d)}}
 
 
@@ -13545,7 +13547,8 @@ Object.assign(CAPS,{
   "ptw.final":{g:"التصاريح",ar:"الاعتماد النهائي للتصريح من السلامة",def:p=>HSE_FINAL_ROLES.includes(p.role)},
   "firstaid.do":{g:"الطوارئ",ar:"تحرير حالة إسعاف أولي",def:p=>["admin","hse","hsesup","sup","officer","monitor"].includes(p.role)},
   "ppe.issue":{g:"المخزن",ar:"إصدار إذن صرف مهمات الوقاية",def:p=>["admin","hse"].includes(p.role)},
-  "incident.form.view":{g:"الحوادث",ar:"مشاهدة سجلات تقرير الحادث (F-HSE-03-01)",def:p=>p.role!=="monitor"}
+  "incident.form.view":{g:"الحوادث",ar:"مشاهدة سجلات تقرير الحادث (F-HSE-03-01)",def:p=>p.role!=="monitor"},
+  "equip.manage":{g:"المعدات",ar:"إضافة معدة وحصر المعدات وتواريخ الفحص",def:p=>["admin","hse","hsesup"].includes(p.role)}
 });function actAssignForm(recId){
   const L=deriveActions().filter(a=>a.recId===recId);
   if(!L.length){toast("مفيش بنود إجراء في النموذج ده");return}
