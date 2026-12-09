@@ -2373,7 +2373,7 @@ function hseFinal(){const a=myAccess();return !!a&&(can("ptw.final")||tabLevel("
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="8.9.247";
+const APP_VER="8.9.250";
 const APP_BUILD="2026-11-10";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -6671,8 +6671,45 @@ function moreSheet(){const al=allowedTabs()||["dash"],groups=[{title:"العمل
 function installRow(){if(matchMedia("(display-mode: standalone)").matches)return "";if(window._installEvt)return `<button type="button" class="li" style="background:none;border:0;font:inherit;color:inherit;cursor:pointer;width:100%;text-align:right" onclick="installApp()">📲 ثبّت المنظومة كتطبيق على الموبايل</button>`;
   if(/iphone|ipad|ipod/i.test(navigator.userAgent))return `<div class="li"><div class="grow"><div class="t">📲 تثبيتها كتطبيق على الآيفون</div><div class="s">من Safari اضغط زرار المشاركة ⬆️ وبعدين «Add to Home Screen».</div></div></div>`;
   return `<div class="li"><div class="grow"><div class="t">📲 تثبيتها كتطبيق</div><div class="s">من قايمة المتصفح ⋮ اختار «Install app» أو «Add to Home screen».</div></div></div>`}
-window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();window._installEvt=e;if(tab==="dash")refresh()});
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();window._installEvt=e;try{instMount()}catch(x){}if(tab==="dash")refresh()});
 async function installApp(){const e=window._installEvt;if(!e)return;e.prompt();try{await e.userChoice}catch(x){}window._installEvt=null;$("overlayRoot").innerHTML="";refresh()}
+/* ===== 8.9.250: بانر التثبيت =====
+   التثبيت كان سطر مدفون جوه «المزيد» فمحدش كان بيلاقيه. دلوقتي بانر فوق الصفحة
+   لأي حد لسه مفتح من المتصفح. بيختفي تلقائي بعد التثبيت، و«مش دلوقتي» بتخفيه
+   أسبوعين بس مش للأبد. */
+const INST_KEY="hse_inst_hide";
+function instStandalone(){try{return (window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true}catch(e){return false}}
+function instHidden(){try{const v=+(localStorage.getItem(INST_KEY)||0);return !!v&&Date.now()<v}catch(e){return false}}
+function instDismiss(){try{localStorage.setItem(INST_KEY,String(Date.now()+14*864e5))}catch(e){}instMount()}
+function instMount(){
+  try{
+    const m=document.getElementById("main");if(!m)return;
+    const old=document.getElementById("instCard");if(old)old.remove();
+    if(instStandalone()||instHidden()||!ME.id)return;
+    const ios=/iphone|ipad|ipod/i.test(navigator.userAgent),can=!!window._installEvt;
+    const how=can?`<button type="button" class="btn primary" onclick="installApp()" style="white-space:nowrap">📲 ثبّت التطبيق</button>`
+      :ios?`<div class="s" style="margin-top:4px">من Safari: دوس زرار المشاركة ⬆️ تحت، وبعدين <b>Add to Home Screen</b>.</div>`
+           :`<div class="s" style="margin-top:4px">من قائمة المتصفح ⋮ اختار <b>تثبيت التطبيق</b> أو <b>Add to Home screen</b>.</div>`;
+    const d=document.createElement("div");
+    d.className="card";d.id="instCard";
+    d.style.cssText="margin-bottom:12px;border:1.5px solid #2e9e5b;background:linear-gradient(135deg,rgba(46,158,91,.14),rgba(46,158,91,.04))";
+    d.innerHTML=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <div style="font-size:26px;line-height:1">📲</div>
+      <div class="grow" style="min-width:170px">
+        <div style="font-weight:700;font-size:14px">ثبّت المنظومة على شاشة موبايلك</div>
+        <div class="s">بتفتح أسرع، وبتشتغل من غير نت، والتنبيهات توصلك وانت بره التطبيق.</div>
+        ${can?"":how}
+      </div>
+      ${can?how:""}
+      <button type="button" class="btn ghost sm" onclick="instDismiss()" style="white-space:nowrap">مش دلوقتي</button>
+    </div>`;
+    m.prepend(d);
+  }catch(e){}
+}
+/* بعد التثبيت التبويب الأصلي بيفضل متصفح عادي — فالبانر كان هيفضل يزنّ. نقفله سنة. */
+window.addEventListener("appinstalled",()=>{try{localStorage.setItem(INST_KEY,String(Date.now()+365*864e5))}catch(e){}window._installEvt=null;instMount()});
+{const _r=refresh;refresh=function(){const r=_r.apply(this,arguments);setTimeout(instMount,0);return r};
+ const _s=show;show=function(){const r=_s.apply(this,arguments);setTimeout(instMount,0);return r};}
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 function labelTables(){document.querySelectorAll("#main .tbl table,#main table.ed,#overlayRoot .tbl table,#overlayRoot table.ed").forEach(t=>{const hs=[...t.querySelectorAll("thead tr:first-child th")].map(th=>th.textContent.replace(/\s+/g," ").trim());if(!hs.length)return;
   t.querySelectorAll("tbody tr").forEach(tr=>{let i=0;for(const td of tr.children){if(!td.hasAttribute("data-label"))td.setAttribute("data-label",hs[i]||"");i+=+(td.getAttribute("colspan")||1)}})})}
@@ -9828,13 +9865,20 @@ async function pgExportCsv(sel){
   await pgSaveBlob(new Blob(["﻿"+parts.join("\n\n")],{type:"text/csv;charset=utf-8"}),pgFileBase()+".csv");
 }
 /* كل نماذج الشركة المعروضة في صفحة الفحوصات، في ملف واحد */
+/* 8.9.248: كانت بتجيب الفحوصات من البيانات في تبويب الفحوصات بس. في أي صفحة تانية
+   بتعرض فحوصات (السجلات والتقارير مثلًا) كانت بتتجمّع من الصفوف الظاهرة على الشاشة
+   فقط، والصفحة بتعرض جزء — فكان بيضيع معظمها: ونش 02 و03 ليهم فحوصات كتير وماكانتش
+   بتبان. دلوقتي لو الصفحة فيها أي نموذج فحص، بنجيب كل فحوصات الفترة من البيانات.
+   (pgAllDocs بتعمل dedupe بـ fn+arg فمفيش تكرار.) */
 function pgFormRecords(){
   if(typeof INSP_SPECS==="undefined")return [];
-  let recs=[];
-  if(tab==="inspection"||(tab==="equip"&&ui.eqKind==="inspect")){
-    recs=inspectionDailyGroups(S.inspections||[]).map(g=>g.record)
-      .filter(x=>periodMatch("insp",x.date)).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
-  }
+  const onInsp=(tab==="inspection")||(tab==="equip"&&ui.eqKind==="inspect");
+  let hasInsp=onInsp;
+  if(!hasInsp){try{hasInsp=!!document.querySelector('#main [onclick*="inspPrint("]')}catch(e){}}
+  if(!hasInsp)return [];
+  const recs=inspectionDailyGroups(S.inspections||[]).map(g=>g.record)
+    .filter(x=>onInsp?periodMatch("insp",x.date):pgInPeriod(x.date))
+    .sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
   return recs.filter(x=>INSP_SPECS[x.equipType]);
 }
 /* سجلات النماذج الرسمية المعروضة في صفحة «النماذج والسجلات» */
@@ -10090,6 +10134,61 @@ async function pgEachPrintable(list){
   }
   pgProg(`✔ خلص — ${list.length-fail} نموذج${fail?` · ${fail} مانفعش`:""}`);
 }
+/* 8.9.249: بيبني الملف النهائي ويرجّعه — من غير تنزيل — عشان ينفع ينزل أو يتبعت واتساب */
+async function pgBuildBundle(list,base){
+  if(!list||!list.length)return null;
+  const used=new Map();let n=0,fail=0;const files=[];
+  for(const p of list){
+    pgProg(`بيجهّز ${++n} من ${list.length} — ${esc(p.label.slice(0,42))}`);
+    try{const fs=await pgDocBlobs(p,list.length>1,used);
+      if(!fs.length){fail++;continue}
+      files.push(...fs);
+    }catch(e){console.error(e);fail++}
+  }
+  if(!files.length)return {files:[],fail,blob:null,name:"",type:""};
+  if(files.length===1)return {files,fail,blob:files[0].blob,name:files[0].name,type:"application/pdf"};
+  if(!window.JSZip){
+    pgProg("بيحمّل أداة الضغط…");
+    try{await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js")}catch(e){}
+  }
+  if(!window.JSZip)return {files,fail,blob:null,name:"",type:""};
+  pgProg(`بيضغط ${files.length} ملف…`);
+  const zip=new JSZip();files.forEach(f=>zip.file(f.name,f.blob));
+  const blob=await zip.generateAsync({type:"blob"});
+  return {files,fail,blob,name:pgSafe(base||"نماذج")+".zip",type:"application/zip"};
+}
+/* 8.9.249: إرسال واتساب — على الموبايل بيروح بالملف نفسه عبر مشاركة النظام،
+   وعلى الكمبيوتر المتصفح مايقدرش يرفّق ملف في واتساب ويب برمجيًا، فبينزّل
+   الملف ويفتح واتساب برسالة جاهزة وإنت بترفقه. ده حد المتصفح مش بق. */
+async function pgWhatsApp(list,base){
+  if(!list||!list.length){toast("محددتش نماذج");return}
+  let b=null;
+  try{b=await pgBuildBundle(list,base)}catch(e){console.error(e);pgProg("مانفعش يتجهّز");return}
+  if(!b||!b.files||!b.files.length){pgProg("مانفعش يتجهّز ولا نموذج");return}
+  if(!b.blob){   /* أكتر من ملف والضغط مش متاح — ننزّلهم منفصلين بدل ما نقف */
+    pgProg("أداة الضغط مش متاحة — هينزّلوا منفصلين وترفقهم بنفسك");
+    for(const f of b.files){try{await pgSaveBlob(f.blob,f.name);await pgWait(400)}catch(e){}}
+    try{window.open("https://web.whatsapp.com/send","_blank","noopener")}catch(e){}
+    pgProg(`✔ نزّلت ${b.files.length} ملف وفتحت واتساب — ارفقهم من التنزيلات`);
+    return}
+  const title=base||"نماذج",cnt=b.files.length;
+  const msg=[`📄 *${title}*`,S.settings?.project?`🏗 ${S.settings.project}`:"",`📅 ${fmtDate(today())}`,`🧾 ${cnt} نموذج`].filter(Boolean).join("\n");
+  let file=null;try{file=new File([b.blob],b.name,{type:b.type})}catch(e){}
+  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+    let r=await shareFile(file,title,msg);
+    if(r==="gesture"){
+      pgProg(`الملف جاهز (${cnt}). <button class="btn sm" style="background:#25D366;border-color:#25D366;color:#fff" id="pgWaNow">📲 ابعته دلوقتي</button>`);
+      const btn=document.getElementById("pgWaNow");
+      if(btn)btn.onclick=async()=>{const r2=await shareFile(file,title,msg);if(r2==="ok"||r2==="cancel")pgProg(`✔ اتبعت — ${cnt} نموذج`)};
+      return;
+    }
+    if(r==="ok"||r==="cancel"){pgProg(`✔ خلص — ${cnt} نموذج`);return}
+  }
+  /* كمبيوتر: ننزّل الملف ونفتح واتساب برسالة جاهزة */
+  try{await pgSaveBlob(b.blob,b.name)}catch(e){console.error(e)}
+  try{window.open("https://web.whatsapp.com/send?text="+encodeURIComponent(msg),"_blank","noopener")}catch(e){}
+  pgProg(`✔ نزّلت «${esc(b.name)}» وفتحت واتساب — ارفق الملف من التنزيلات${b.fail?` · ${b.fail} مانفعش`:""}`);
+}
 /* 8.9.244: ملف ZIP واحد بدل ما المتصفح يغرق بعشرات التنزيلات */
 async function pgZipPrintable(list,base){
   if(!list||!list.length){toast("محددتش نماذج");return}
@@ -10315,6 +10414,7 @@ async function pgDownloadAllDocs(){if(!can("export.bulk")){toast("تحميل و�
     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
       <button type="button" class="btn primary grow" id="pgGoZip">🗜️ تنزيل ملف ZIP واحد</button>
       <button type="button" class="btn grow" id="pgGoAll">⬇ ملفات منفصلة</button>
+      <button type="button" class="btn grow" id="pgGoWa" style="background:#25D366;border-color:#25D366;color:#fff">📲 واتساب</button>
     </div>
   `,async()=>null,"إغلاق");
   window.__pgSel=Object.assign(window.__pgSel||{},{PR:shown});
@@ -10326,7 +10426,9 @@ async function pgDownloadAllDocs(){if(!can("export.bulk")){toast("تحميل و�
   const count=()=>{const n=picked().length;const el=document.getElementById("pgSelN");
     if(el)el.textContent=`${n} هينزل`;
     if(zipBtn){zipBtn.disabled=!n;zipBtn.textContent=n?`🗜️ تنزيل ${n} في ملف ZIP واحد`:"🗜️ تنزيل ملف ZIP واحد"}
-    if(allBtn){allBtn.disabled=!n;allBtn.textContent=n?`⬇ ${n} ملف منفصل`:"⬇ ملفات منفصلة"}};
+    if(allBtn){allBtn.disabled=!n;allBtn.textContent=n?`⬇ ${n} ملف منفصل`:"⬇ ملفات منفصلة"}
+    const w=document.getElementById("pgGoWa");
+    if(w){w.disabled=!n;w.textContent=n?`📲 واتساب (${n})`:"📲 واتساب"}};
   let cat="";
   const applyView=()=>{const t=normName((document.getElementById("pgSelQ")||{}).value||"");
     document.querySelectorAll("#pgSelList .li").forEach(r=>{const i=+r.dataset.pgrow,p=shown[i];
@@ -10347,6 +10449,8 @@ async function pgDownloadAllDocs(){if(!can("export.bulk")){toast("تحميل و�
   const lock=()=>{if(zipBtn)zipBtn.disabled=true;if(allBtn)allBtn.disabled=true;box().forEach(b=>b.disabled=true)};
   if(zipBtn)zipBtn.onclick=()=>{const L2=picked();if(!L2.length)return;lock();pgZipPrintable(L2,`${cat||"نماذج"} ${TAB_NAMES[tab]||""} ${today()}`)};
   if(allBtn)allBtn.onclick=()=>{const L2=picked();if(!L2.length)return;lock();pgEachPrintable(L2)};
+  const waBtn=document.getElementById("pgGoWa");
+  if(waBtn)waBtn.onclick=()=>{const L2=picked();if(!L2.length)return;lock();pgWhatsApp(L2,`${cat||"نماذج"} ${TAB_NAMES[tab]||""} ${today()}`)};
   applyView();
 }
 
@@ -13204,7 +13308,7 @@ function permUsersHTML(){const ov=_permOv(),q=_pm.q.trim(),stale=new Set(pmStale
 function permMatrixHTML(){const mig=_permStored().v!==2;
   return `<h3 style="margin:0 0 4px">🧭 الصلاحيات</h3><div class="muted" style="font-size:12.5px">مكان واحد لكل «مين يقدر يعمل إيه»: الأقسام لكل دور، والقدرات، والحسابات. الأدمن دايمًا مسموح له. التعديل بيغيّر الواجهة فورًا؛ حماية السيرفر على الأقسام (مستوى الكتابة) زي ما هي.</div>
   ${mig?`<div class="banner" style="margin:10px 0"><b>فيه إعدادات صلاحيات قديمة لسه شغالة.</b> رحّلها للمصفوفة واتمسحها عشان يبقى فيه مصدر واحد. <button class="btn sm primary" onclick="permMigrateOpen()">ابدأ الترحيل</button></div>`:""}
-  <div class="pm-top"><div class="pm-seg"><button class="${_pm.view==="tabs"?"on":""}" onclick="_pm.view='tabs';permRefresh(1)">الأقسام</button><button class="${_pm.view==="role"?"on":""}" onclick="_pm.view='role';permRefresh(1)">القدرات</button><button class="${_pm.view==="user"?"on":""}" onclick="_pm.view='user';permRefresh(1)">الحسابات</button></div>
+  <div style="margin:6px 0"><button type="button" class="btn sm" onclick="_pm.simple=true;permRefresh(1)">← رجوع للشاشة البسيطة</button></div><div class="pm-top"><div class="pm-seg"><button class="${_pm.view==="tabs"?"on":""}" onclick="_pm.view='tabs';permRefresh(1)">الأقسام</button><button class="${_pm.view==="role"?"on":""}" onclick="_pm.view='role';permRefresh(1)">القدرات</button><button class="${_pm.view==="user"?"on":""}" onclick="_pm.view='user';permRefresh(1)">الحسابات</button></div>
   <input class="pm-q" id="pmQ" type="search" placeholder="🔎 ابحث" value="${esc(_pm.q)}" oninput="_pm.q=this.value;permRefresh()">
   ${_pm.view==="role"?`<label class="pm-chk"><input type="checkbox" ${_pm.mod?"checked":""} onchange="_pm.mod=this.checked;permRefresh()"> المعدّل فقط</label>`:""}
   ${_pm.view==="role"&&Object.keys(_permStored().roles||{}).length?`<button class="btn sm" onclick="permResetAll()">↺ كله للافتراضي</button>`:""}</div>
@@ -13230,7 +13334,130 @@ function permRoleHTML(){
   <details open><summary style="cursor:pointer;font-weight:700;padding:8px 0">٢) الإجراءات المسموحة (شغّل أو اقفل)</summary>${capsHTML}</details>${mgr}`}
 function permResetRole(r){return permSave(O=>{delete O.roles[r]})}
 permBodyHTML=function(){return _pm.view==="user"?permUsersHTML():permRoleHTML()};
-function permMatrixHTML(){const mig=_permStored().v!==2;if(_pm.view!=="user")_pm.view="role";
+/* ===== 8.9.250: شاشة الصلاحيات المبسّطة =====
+   المصفوفة (34 قدرة × 10 أدوار) كانت أعقد من الاحتياج. دلوقتي سؤال واحد للدور:
+   بيتفرّج / بيسجّل / بيعتمد / مدير. المحرّك زي ما هو بالظبط — نفس settings.roles
+   ونفس permOverrides ونفس مزامنة profiles.tabs اللي سياسة السيرفر بتقرا منها.
+   مستويات الأقسام في المنظومة بتتحدد للدور مش للحساب، فالمستوى للدور.
+   أي استثناء لشخص واحد → «إعدادات متقدمة» (المصفوفة القديمة، موجودة زي ما هي). */
+const PERM_APPROVE=["approve.ptw","approve.records","approve.leave","approve.attend","records.review"];
+const PERM_LEVELS={
+  view   :{ar:"متفرّج", ic:"👁", tab:"view", appr:false, cls:"v", d:"يشوف اللي يخصه بس — مايسجّلش ومايوقّعش"},
+  record :{ar:"بيسجّل", ic:"✍️", tab:"edit", appr:false, cls:"e", d:"يسجّل ويعدّل ويوقّع على اللي يخصه"},
+  approve:{ar:"بيعتمد", ic:"✅", tab:"edit", appr:true,  cls:"f", d:"+ يراجع ويعتمد شغل غيره"},
+  manager:{ar:"مدير",   ic:"⚙️", tab:"full", appr:true,  cls:"m", d:"+ يمسح السجلات"}
+};
+/* أقسام شغل الدور = اللي مش «مشاهدة» في تعريفه الأصلي. الأدوار بتخلط عن قصد
+   (المراقب: النماذج تعديل، القوى العاملة مشاهدة) — فالمستوى بيحرّك أقسام الشغل بس
+   ويسيب أقسام الاطّلاع زي ما هي. لو الدور كله مشاهدة، كل أقسامه تبقى أقسام شغل. */
+function permWorkSecs(role){
+  const cur=pmRoleTabs(role),ks=Object.keys(cur);
+  let base=BUILTIN_ROLES[role]?.tabs;
+  if(Array.isArray(base))base=Object.fromEntries(base.map(k=>[k,"edit"]));
+  const src=base||cur;
+  let w=ks.filter(k=>(src[k]||cur[k]||"view")!=="view");
+  if(!w.length)w=ks.slice();
+  return w;
+}
+function permTabsFor(role,lvl){
+  const L=PERM_LEVELS[lvl],cur=pmRoleTabs(role);
+  if(!L)return cur;
+  if(lvl==="view")return Object.fromEntries(Object.keys(cur).map(k=>[k,"view"]));
+  const W=new Set(permWorkSecs(role));
+  return Object.fromEntries(Object.keys(cur).map(k=>[k,W.has(k)?L.tab:"view"]));
+}
+function permLevelOf(role){
+  if(role==="admin")return "manager";
+  const cur=pmRoleTabs(role);
+  if(!Object.keys(cur).length)return "custom";
+  const on=PERM_APPROVE.filter(c=>permRaw(c,{role,id:""})).length;
+  const appr=on===PERM_APPROVE.length, noAppr=on===0;
+  for(const [k,L] of Object.entries(PERM_LEVELS)){
+    if(L.appr?!appr:!noAppr)continue;
+    const want=permTabsFor(role,k);
+    if(Object.keys(cur).every(x=>cur[x]===want[x]))return k;
+  }
+  return "custom";
+}
+function permLevelPreview(role,lvl){
+  const L=PERM_LEVELS[lvl];if(!L)return null;
+  const cur=pmRoleTabs(role),ks=Object.keys(cur),want=permTabsFor(role,lvl);
+  const secs=ks.filter(k=>cur[k]!==want[k]);
+  const caps=PERM_APPROVE.filter(c=>!!permRaw(c,{role,id:""})!==!!L.appr);
+  const accounts=(S.profiles||[]).filter(x=>x.role===role&&!x.disabled);
+  return {secs,caps,accounts,L,ks,want};
+}
+async function permSetLevel(role,lvl){
+  if(role==="admin"){toast("مدير المنظومة ثابت — مش بيتغيّر من هنا");return}
+  const pv=permLevelPreview(role,lvl);
+  if(!pv){toast("مستوى مش معروف");return}
+  if(!pv.ks.length){toast("الدور ده مالوش أقسام — ظبّطها من الإعدادات المتقدمة");return}
+  if(!pv.secs.length&&!pv.caps.length){toast("هو كده أصلاً");return}
+  const nm=ROLES_ALL()[role]?.ar||role;
+  const ok=await new Promise(res=>{
+    let done=false;
+    openSheet(`تغيير «${nm}» لـ ${PERM_LEVELS[lvl].ic} ${PERM_LEVELS[lvl].ar}`,
+    `<div style="font-size:13.5px;line-height:1.9">
+      ${pv.secs.length?`<div>📁 <b>${pv.secs.length}</b> قسم هيتغيّر:<div style="margin:4px 0 0 0;opacity:.9">${pv.secs.map(k=>`${esc(TAB_NAMES[k]||k)} → <b>${esc(LV[pv.want[k]]||pv.want[k])}</b>`).join("<br>")}</div></div>`:""}
+      ${pv.caps.length?`<div>🔑 الاعتماد والمراجعة هيبقوا <b>${PERM_LEVELS[lvl].appr?"مسموح":"مش مسموح"}</b></div>`:""}
+      <div>👥 بيأثر على <b>${pv.accounts.length}</b> حساب: ${pv.accounts.slice(0,6).map(x=>esc((emp(x.emp_id)?.name)||x.username||"")).filter(Boolean).join(" · ")||"—"}${pv.accounts.length>6?" …":""}</div>
+      <div class="muted" style="margin-top:6px">ينفع ترجّعه في أي وقت. «مدير المنظومة» مابيتغيّرش من هنا.</div>
+    </div>`,async()=>{done=true;res(true);return null},"نفّذ");
+    const chk=setInterval(()=>{if(done){clearInterval(chk);return}
+      if(!document.querySelector("#ov,.sheet,#sheetRoot .sheet")){clearInterval(chk);res(false)}},400);
+  });
+  if(!ok)return;
+  const L=PERM_LEVELS[lvl];
+  /* الأقسام: نفس مسار permSetTab بالظبط — settings.roles + مزامنة profiles.tabs */
+  const tabs=withInspectionTab(permTabsFor(role,lvl)),roles={...(S.settings.roles||{}),[role]:{ar:ROLES_ALL()[role]?.ar||role,tabs}};
+  const okT=await write(()=>db.doc("settings/main").update({roles}),"اتحفظ");
+  if(okT)for(const x of (S.profiles||[]).filter(x=>x.role===role))
+    try{await SB.from("profiles").update({tabs}).eq("user_id",x.id)}catch(e){}
+  /* القدرات: نفس permSetRole */
+  for(const c of PERM_APPROVE)try{await permSetRole(role,c,L.appr)}catch(e){}
+  permBump();permRefresh(1);
+  toast(`${nm} بقى ${L.ic} ${L.ar}`);
+}
+/* «مخصّص» لوحدها مبهمة — نقول الشخص بيعمل إيه فعلًا */
+function permCustomWhat(role){
+  const cur=pmRoleTabs(role),ks=Object.keys(cur);
+  const w=ks.filter(k=>cur[k]!=="view");
+  const AR={"approve.ptw":"التصاريح","approve.records":"السجلات","approve.leave":"الإجازات","approve.attend":"الحضور"};
+  const ap=Object.keys(AR).filter(c=>permRaw(c,{role,id:""})).map(c=>AR[c]);
+  const bits=[];
+  bits.push(w.length?`بيسجّل في ${w.length} قسم`:"مشاهدة بس");
+  if(ap.length)bits.push(`بيعتمد ${ap.join(" و")}`);
+  if(ks.some(k=>cur[k]==="full"))bits.push("وبيمسح");
+  return `<b style="color:var(--accent,#d9822b)">مخصّص</b> — ${esc(bits.join(" · "))}`;
+}
+function permSimpleHTML(){
+  const roles=Object.entries(ROLES_ALL()).filter(([k])=>k!=="custom");
+  const cnt=r=>(S.profiles||[]).filter(x=>x.role===r&&!x.disabled).length;
+  const row=([k,r])=>{
+    const now=permLevelOf(k),isAdmin=k==="admin",n=cnt(k);
+    const btns=Object.entries(PERM_LEVELS).map(([lk,L])=>
+      `<button type="button" class="${L.cls}${now===lk?" on":""}" ${isAdmin?"disabled":""} onclick="permSetLevel('${k}','${lk}')" title="${esc(L.d)}">${L.ic} ${L.ar}</button>`).join("");
+    return `<div class="pm-row2">
+      <div class="pm-t">${esc(r.ar||k)}
+        <div class="pm-s">${n} حساب · ${now==="custom"?permCustomWhat(k):esc(PERM_LEVELS[now]?.d||"")}</div></div>
+      <div class="pm-lv">${btns}</div></div>`;
+  };
+  const mig=_permStored().v!==2;
+  return `<h3 style="margin:0 0 4px">🧭 الصلاحيات</h3>
+  <div class="muted" style="font-size:12.5px">لكل دور سؤال واحد: بيعمل إيه بالأقسام اللي بيشتغل فيها. الدور بيحدد <b>شغّال في إيه</b>، والمستوى بيحدد <b>بيعمل بيه إيه</b>.</div>
+  ${mig?`<div class="banner" style="margin:10px 0"><b>فيه إعدادات صلاحيات قديمة لسه شغالة.</b> <button class="btn sm primary" onclick="permMigrateOpen()">ابدأ الترحيل</button></div>`:""}
+  <div class="banner" style="margin:10px 0;font-size:12.5px">
+    ${Object.values(PERM_LEVELS).map(L=>`<div>${L.ic} <b>${L.ar}</b> — ${esc(L.d)}</div>`).join("")}
+    <div style="margin-top:6px;opacity:.85">«مدير المنظومة» ثابت ومابيتغيّرش من هنا. و«مخصّص» معناه إن الدور متظبّط يدوي من الإعدادات المتقدمة.</div>
+  </div>
+  <div style="margin-top:6px">${roles.map(row).join("")}</div>
+  <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+    <button type="button" class="btn sm" onclick="_pm.simple=false;permRefresh(1)">⚙️ إعدادات متقدمة</button>
+    <button type="button" class="btn sm" onclick="_pm.simple=false;_pm.view='user';permRefresh(1)">👤 استثناء لحساب معيّن</button>
+  </div>`;
+}
+function permMatrixHTML(){const mig=_permStored().v!==2;if(_pm.view!=="user")_pm.view="role";if(_pm.simple!==false)return permSimpleHTML();
+  
   return `<h3 style="margin:0 0 4px">🧭 الصلاحيات</h3><div class="muted" style="font-size:12.5px">اختار الدور وظبّط له الأقسام والإجراءات من شاشة واحدة. الأدمن دايمًا مسموح له. التعديل بيتطبق فورًا، وحماية السيرفر على الأقسام زي ما هي.</div>
   ${mig?`<div class="banner" style="margin:10px 0"><b>فيه إعدادات صلاحيات قديمة لسه شغالة.</b> رحّلها للمصفوفة عشان يبقى فيه مصدر واحد. <button class="btn sm primary" onclick="permMigrateOpen()">ابدأ الترحيل</button></div>`:""}
   <div class="pm-top"><div class="pm-seg"><button class="${_pm.view==="role"?"on":""}" onclick="_pm.view='role';permRefresh(1)">حسب الدور</button><button class="${_pm.view==="user"?"on":""}" onclick="_pm.view='user';permRefresh(1)">حسب الشخص</button></div>
@@ -13651,6 +13878,8 @@ nav.tabs button,nav.tabs summary{font-size:var(--fs-sm);padding:10px 12px}
 #permMatrixCard .pm-lv button.v.on{background:#2f7fc0}
 #permMatrixCard .pm-lv button.e.on{background:#2e9e5b}
 #permMatrixCard .pm-lv button.f.on{background:#d9822b}
+#permMatrixCard .pm-lv button.m.on{background:#7b4bab}
+#permMatrixCard .pm-lv button[disabled]{opacity:.45;cursor:not-allowed}
 @media(max-width:760px){#permMatrixCard .pm-lv{width:100%}#permMatrixCard .pm-lv button{flex:1;padding:8px 4px}#permMatrixCard .pm-desk{display:none}}
 </style>
 <style id="iconCss">
