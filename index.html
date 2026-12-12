@@ -197,7 +197,7 @@ td.n,th.n{font-variant-numeric:tabular-nums;text-align:left;direction:ltr}
 .li .t{font-weight:600;overflow-wrap:anywhere}
 @media(max-width:720px){.li{flex-wrap:wrap;row-gap:6px}.li .grow{flex:1 1 11em}.li .t{overflow-wrap:break-word}}
 .li .s{font-size:12.5px;color:var(--muted)}
-/* V10.0.1: بطاقات الإجازات — الاسم لا يشارك نفس السطر مع أزرار كثيرة، فيمنع التكسير حرفًا حرفًا */
+/* V10.0.2: بطاقات الإجازات — الاسم لا يشارك نفس السطر مع أزرار كثيرة، فيمنع التكسير حرفًا حرفًا */
 .leave-record-list{display:grid;grid-template-columns:1fr;gap:9px;margin-top:10px;min-width:0}
 .leave-record{display:flex;flex-direction:column;gap:7px;min-width:0;width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);cursor:pointer;transition:border-color .15s,background-color .15s}
 .leave-record:hover{border-color:var(--info);background:color-mix(in srgb,var(--info-soft) 22%,var(--surface))}
@@ -7063,12 +7063,36 @@ async function notifyRecordStakeholders(rid){const r=(S.records||[]).find(x=>x.i
   if(!ids.length)return;const inc=r.form==="F-HSE-03-01";
   await notifyUsers(ids,inc?"🚨 حادث جديد محتاج مراجعتك واعتمادك":"⚠️ وضع/تصرف غير آمن محتاج مراجعتك",`${myEmpName()}: ${String(r.f?.desc||r.rows?.find?.(x=>x?.desc)?.desc||recKindAr(r)).slice(0,90)}`,`?go=rec&id=${encodeURIComponent(rid)}`)}
 async function notifyRecordReview(r){if(!r||!needsReview(r)||isViolationRec(r))return;const reviewers=(S.profiles||[]).filter(p=>recTodoFor(r,p.id)==="review").map(p=>p.id);if(reviewers.length)await notifyUsers(reviewers,"📝 سجل موقّع ينتظر مراجعة المشرف",`${profName(profOf(r.createdBy))||"عضو الفريق"} وقّع ${r.form}؛ راجعه واعتمده بتوقيعك.`,`?go=rec&id=${encodeURIComponent(r.id)}`);else toast("اتسجل توقيعك، لكن لا يوجد حساب مراجِع مرتبط لاستقبال الإشعار")}
-async function reviewRecord(id,ok){const r=S.records.find(x=>x.id===id);if(!r)return;if(!needsReview(r)||!canReview(r)||r.createdBy===ME.id){toast("مراجعة السجل متاحة لمشرف آخر، وليس لمُصدره");return}const me=myEmpName();
-  if(!ok){openSheet("رجّع النموذج للتعديل",`<div class="form">${f("الملاحظة","note",{type:"textarea",full:true,req:true})}</div>`,async fd=>{if(!fd.note.trim())return "اكتب الملاحظة";
-      const done=await write(()=>upsert("records",id,{reviewNote:fd.note.trim(),reviewNoteAt:Date.now(),reviewNoteBy:me}),"اترجع للتعديل");if(done)notifyUsers([r.createdBy],"↩️ نموذج محتاج تعديل",`${me}: ${fd.note.trim()}`,`?go=rec&id=${id}`);return done?null:"فشل"},"إرسال");return}
-  const src=await mySig();if(!src){toast("احفظ توقيعك من ملفك الشخصي قبل اعتماد السجل");return}const patch={review:{status:"approved",by:ME.id,name:me,at:Date.now(),signature:src},reviewNote:""};patch.signs={...(r.signs||{}),[ME.id]:{uid:ME.id,name:me,at:Date.now()}};
-  if(await write(()=>upsert("records",id,patch),"اتعتمد ✔")){notifyUsers([r.createdBy],"✅ نموذجك اتعتمد",`${me} اعتمد ${r.form}`,`?go=rec&id=${id}`);setTimeout(()=>printRecord(id),300)}}
-{const _pr=printRecord;printRecord=async function(id){await _pr(id);const r=S.records.find(x=>x.id===id);if(!r||!$("pvAct"))return;
+const _reviewBusyIds=new Set();
+async function reviewRecord(id,ok){
+  const r=(S.records||[]).find(x=>x.id===id);if(!r)return;
+  if(recApproved(r)){toast(`تم اعتماده بالفعل بواسطة: ${wsApprovalName(r)}`);return}
+  if(_reviewBusyIds.has(id)){toast("جارٍ تنفيذ الاعتماد بالفعل، انتظر لحظة");return}
+  if(!needsReview(r)||!canReview(r)||r.createdBy===ME.id){toast("مراجعة السجل متاحة لمشرف آخر، وليس لمُصدره");return}
+  const me=myEmpName();
+  if(!ok){
+    openSheet("رجّع النموذج للتعديل",`<div class="form">${f("الملاحظة","note",{type:"textarea",full:true,req:true})}</div>`,async fd=>{
+      if(!fd.note.trim())return "اكتب الملاحظة";
+      const done=await write(()=>upsert("records",id,{reviewNote:fd.note.trim(),reviewNoteAt:Date.now(),reviewNoteBy:me}),"اترجع للتعديل");
+      if(done){r.reviewNote=fd.note.trim();notifyUsers([r.createdBy],"↩️ نموذج محتاج تعديل",`${me}: ${fd.note.trim()}`,`?go=rec&id=${id}`)}
+      return done?null:"فشل"},"إرسال");return;
+  }
+  _reviewBusyIds.add(id);
+  try{
+    if(recApproved(r)){toast(`تم اعتماده بالفعل بواسطة: ${wsApprovalName(r)}`);return}
+    const src=await mySig();if(!src){toast("احفظ توقيعك من ملفك الشخصي قبل اعتماد السجل");return}
+    const at=Date.now(),patch={review:{status:"approved",by:ME.id,name:me,at,signature:src},reviewNote:""};
+    patch.signs={...(r.signs||{}),[ME.id]:{uid:ME.id,name:me,at}};
+    const done=await write(()=>upsert("records",id,patch),"تم الاعتماد ✔");
+    if(done){
+      r.review=patch.review;r.reviewNote="";r.signs=patch.signs;
+      toast(`تم اعتماد النموذج بواسطة: ${me}`);
+      notifyUsers([r.createdBy],"✅ نموذجك اتعتمد",`${me} اعتمد ${r.form}`,`?go=rec&id=${id}`);
+      setTimeout(()=>printRecord(id),300);
+      setTimeout(()=>{if(document.getElementById("wsApprovalRows"))wsApprovalRender()},350);
+    }
+  }finally{_reviewBusyIds.delete(id)}
+}{const _pr=printRecord;printRecord=async function(id){await _pr(id);const r=S.records.find(x=>x.id===id);if(!r||!$("pvAct"))return;
   if(recActions(r).review){$("pvAct").insertAdjacentHTML("afterbegin",`${isViolationRec(r)?`<button class="btn" data-extra onclick="pvClose();recordForm('${r.form}','${id}')">✏️ تعديل المخالفة</button>`:""}<button class="btn ok" data-extra onclick="reviewRecord('${id}',true)">✔ مراجعة واعتماد</button><button class="btn" data-extra onclick="reviewRecord('${id}',false)">↩️ رجّعه للتعديل</button>`)}
   if(canWrite&&r.referral?.status!=="open")$("pvAct").insertAdjacentHTML("afterbegin",`<button class="btn" data-extra onclick="pvClose();referRecord('${id}')">↪️ إحالة</button>`);
   if(r.referral?.status==="open"){if($("pvAct")&&(r.referral.to===ME.id||can("sys.admin")))$("pvAct").insertAdjacentHTML("afterbegin",`<button class="btn ok" data-extra onclick="pvClose();referDone('${id}')">✔ تمت المعالجة</button>`);if($("pvNote"))$("pvNote").insertAdjacentHTML("afterbegin",`<div class="pvnote">↪️ محال إلى ${esc(r.referral.toName)} من ${esc(r.referral.byName)}${r.referral.note?` — ${esc(r.referral.note)}`:""}</div>`)}
@@ -10596,6 +10620,32 @@ function pgBarMount(){
 /* بنعلّق الشريط على كل صفحة بعد ما ترسم */
 /* ===== وصلات مباشرة: كل تنبيه يفتح بالظبط البنود اللي اتعدّت، مش الصفحة كلها ===== */
 function wsFocusClose(){const r=$("overlayRoot");if(r)r.innerHTML=""}
+
+/* مركز الاعتمادات — عرض سريع للمعلّق والسابق مع اسم المعتمد */
+let _wsApprovalMode="pending",_wsApprovalQuery="";
+function wsApprovalName(r){const a=r?.review||r?.approved||{};return a.name||profName(profOf(a.by))||empName(profOf(a.by)?.emp_id)||"اسم المعتمد غير مسجل"}
+function wsApprovalItems(){return (S.records||[]).filter(r=>canReview(r)&&(needsReview(r)||r.review||r.approved)).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||Number(b.createdAt||0)-Number(a.createdAt||0))}
+function wsApprovalRow(r){
+  const done=recApproved(r),title=FORMS2?.[r.form]?.title||r.form||"نموذج";
+  const detail=[fmtDate(r.date),r.createdBy?(profName(profOf(r.createdBy))||""):"",r.f?.desc||r.f?.place||""].filter(Boolean).join(" · ");
+  const state=done?`<span class="pill p-appr">تم اعتماده بواسطة: ${esc(wsApprovalName(r))}</span>`:`<span class="pill p-open">بانتظار مراجعتك</span>`;
+  const action=done?`<span class="btn sm ghost" style="pointer-events:none">👁 عرض السجل</span>`:`<span class="btn sm primary" style="pointer-events:none">⚡ افتح للمراجعة</span>`;
+  return `<button type="button" class="li" style="width:100%;text-align:right;background:none;border:0;border-bottom:1px solid var(--line);font:inherit;color:inherit;cursor:pointer" onclick="wsFocusClose();printRecord('${String(r.id).replace(/'/g,"&#39;")}')"><div class="grow" style="min-width:0"><div class="t">${esc(title)}</div><div class="s">${esc(detail)}</div><div style="margin-top:5px">${state}</div></div>${action}</button>`;
+}
+function wsApprovalRender(){
+  const all=wsApprovalItems(),pending=all.filter(r=>!recApproved(r)),done=all.filter(recApproved);
+  const mode=_wsApprovalMode,q=normName(_wsApprovalQuery||""),base=mode==="all"?all:mode==="approved"?done:pending;
+  const shown=base.filter(r=>!q||normName([FORMS2?.[r.form]?.title,r.form,r.date,profName(profOf(r.createdBy)),r.f?.desc,r.f?.place,wsApprovalName(r)].join(" ")).includes(q));
+  const rows=$("wsApprovalRows");if(rows)rows.innerHTML=shown.length?shown.map(wsApprovalRow).join(""):`<div class="card">${emptyState(mode==="pending"?"لا توجد اعتمادات معلقة":"لا توجد سجلات في هذا العرض","جرّب تغيير التبويب أو كلمة البحث.")}</div>`;
+  const counts=$("wsApprovalCounts");if(counts)counts.textContent=`${shown.length} من ${base.length} سجل`;
+  ["pending","approved","all"].forEach(k=>{const b=$("wsApprovalTab_"+k);if(b)b.classList.toggle("primary",mode===k)});
+}
+function wsApprovalSwitch(mode){_wsApprovalMode=mode;wsApprovalRender()}
+function wsApprovalSearch(value){_wsApprovalQuery=value||"";wsApprovalRender()}
+function wsApprovalCenterHtml(){
+  const all=wsApprovalItems(),pending=all.filter(r=>!recApproved(r)).length,done=all.filter(recApproved).length;
+  return `<div class="form" style="gap:8px"><input type="search" placeholder="ابحث باسم النموذج أو الموظف أو التاريخ..." value="${esc(_wsApprovalQuery)}" oninput="wsApprovalSearch(this.value)" style="width:100%"><div class="row-actions" style="display:flex;gap:6px;flex-wrap:wrap"><button id="wsApprovalTab_pending" class="btn sm ${_wsApprovalMode==="pending"?"primary":""}" onclick="wsApprovalSwitch('pending')">المعلقة (${pending})</button><button id="wsApprovalTab_approved" class="btn sm ${_wsApprovalMode==="approved"?"primary":""}" onclick="wsApprovalSwitch('approved')">المعتمدة (${done})</button><button id="wsApprovalTab_all" class="btn sm ${_wsApprovalMode==="all"?"primary":""}" onclick="wsApprovalSwitch('all')">عرض الكل (${all.length})</button></div><div class="muted" id="wsApprovalCounts"></div><div id="wsApprovalRows" class="list" style="max-height:58vh;overflow:auto"></div></div>`;
+}
 function wsFocusDefs(){
   const P=(typeof pendingForMe==="function")?pendingForMe():{sup:[],final:[],mine:[]};
   const recRow=r=>`<button type="button" class="li" style="width:100%;text-align:right;background:none;border:0;border-bottom:1px solid var(--line);font:inherit;color:inherit;cursor:pointer" onclick="wsFocusClose();printRecord('${r.id}')">
@@ -10611,10 +10661,9 @@ function wsFocusDefs(){
       html:()=>P.sup.map(p=>flowCard(p,`<button class="btn sm ok" onclick="ptwSupDecide('${p.id}',true)">اعتماد</button><button class="btn ghost sm danger" onclick="ptwSupDecide('${p.id}',false)">رفض</button>`)).join("")},
     ptwMine:{t:"طلباتك المرفوضة",s:"افتح الطلب، شوف سبب الرفض، وعدّله وابعته تاني.",
       html:()=>P.mine.filter(p=>p.status==="rejected").map(p=>flowCard(p,`<button class="btn sm primary" onclick="ptwRequestForm('${p.id}')">تعديل وإعادة إرسال</button>`)).join("")},
-    revForms:{t:"نماذج مستنية مراجعتك واعتمادك",
-      s:"دوس على أي نموذج عشان يفتح على نموذج الشركة، وأزرار الاعتماد فوق في شريط العرض.",
-      html:()=>(S.records||[]).filter(r=>recTodo(r)==="review")
-        .sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).map(recRow).join("")},
+    revForms:{t:"مركز الاعتمادات الذكي",
+      s:"اعرض المعلّق أو المعتمد أو كل السجلات. السجل المعتمد يظهر باسم الشخص الذي اعتمده.",
+      html:()=>wsApprovalCenterHtml()},
     signForms:{t:"نماذج اسمك فيها ومستنية توقيعك",
       s:"افتح النموذج واضغط «توقيعي» أو «اعتماد بتوقيعي» في شريط العرض.",
       html:()=>(S.records||[]).filter(r=>recTodo(r)==="sign").sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).map(r=>recRow(r).replace("✔ راجع واعتمد","✍ افتح ووقّع")).join("")},
@@ -10631,6 +10680,7 @@ async function wsFocus(kind){
   openSheet(d.t,(d.s?`<p class="muted" style="margin-top:0">${d.s}</p>`:"")
     +(body?`<div class="list" style="max-height:62vh;overflow:auto">${body}</div>`:`<div class="card">${emptyState("مفيش بنود مستنية","كله تمام دلوقتي.")}</div>`),
     async()=>null,"إغلاق");
+  if(kind==="revForms")setTimeout(wsApprovalRender,0);
 }
 
 /* ===== كود المعدة: تعديل سريع من غير ما تفتح الفحص كله ===== */
