@@ -1694,8 +1694,25 @@ function dutyForm(presetKind){
   openSheet(DUTY_K[presetKind]?`تسجيل ${DUTY_K[presetKind]}`:"تيم ديوتي / مأمورية / إذن",`<div class="form">
     ${f("النوع","kind",{value:k0,opts:Object.entries(DUTY_K)})}${f("التاريخ","date",{type:"date",value:today(),req:true})}
     <div class="full" id="dutyOne" hidden>${f("الموظف","empId",{opts:empOpts(hseTeam()),full:true})}</div>
-    <div class="full field" id="dutyMany"><label id="dutyManyLbl">الموظفين (لحد 10 في النموذج)</label><div class="list" style="max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:4px 10px">
-      ${hseTeam().map(e=>`<label class="li" style="cursor:pointer"><input type="checkbox" name="emps" value="${e.id}"> <span class="grow">${esc(e.name)}</span><span class="muted" style="font-size:12px">${esc(e.job||"")}</span></label>`).join("")}</div></div>
+    <div class="full field" id="dutyMany">
+      <label id="dutyManyLbl">الموظفون المكلفون</label>
+      <p class="muted" style="font-size:12.5px;margin:0 0 8px">ابحث عن الموظف، اختر اسمه، ثم اضغط «إضافة». كل اسم سيظهر في سطر مستقل.</p>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end">
+        <div><input id="dutyEmpSearch" type="search" placeholder="ابحث باسم الموظف..." autocomplete="off" style="width:100%;margin-bottom:6px">
+          <select id="dutyEmpPick" aria-label="اختيار الموظف" style="width:100%">
+            <option value="">— اختر موظفًا —</option>
+            ${hseTeam().map(e=>`<option value="${esc(e.id)}" data-name="${esc(e.name)}" data-job="${esc(e.job||"")}">${esc(e.name)}${e.job?" — "+esc(e.job):""}</option>`).join("")}
+          </select>
+        </div>
+        <button type="button" class="btn primary" id="dutyEmpAdd" style="white-space:nowrap">＋ إضافة</button>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 7px">
+        <strong>قائمة الموظفين المضافين</strong><span class="pill p-open" id="dutyEmpCount">0 / 10</span>
+      </div>
+      <div id="dutyEmpSelected" style="display:grid;gap:6px">
+        <p class="muted" id="dutyEmpEmpty" style="margin:0;padding:10px;text-align:center;border:1px dashed var(--line);border-radius:8px">لم تتم إضافة أي موظف بعد.</p>
+      </div>
+    </div>
     <div class="form full" id="dutyMission" hidden>${f("جهة المأمورية","destination",{full:true})}${f("تاريخ العودة","returnDate",{type:"date",value:today()})}${f("ساعة العودة","returnTime",{value:"4 م"})}${f("القسم / الإدارة","department",{value:S.settings.deptName||S.settings.project||""})}${f("رقم الإدارة / القسم","deptCode",{})}${f("المعتمد (مدير الإدارة / المدير المختص)","approver",{full:true,opts:[["","— من غير اعتماد إلكتروني (يتمضى بالقلم) —"],...missionApproverOpts()]})}<p class="muted full" style="font-size:12.5px;margin:0">${missionApproverIds().length?"دول أصحاب صلاحية اعتماد المأموريات.":"لسه ما حددتش أصحاب صلاحية الاعتماد — اتفضل الإعدادات ← صلاحية اعتماد المأموريات."}</p></div>
     <div class="full" id="dutyReason">${f("السبب / العمل المكلفين به","reason",{value:"متابعة أعمال الموقع",full:true})}</div>
     <div class="full form" id="dutyHours" hidden>${f("من الساعة","from",{value:"2 م"})}${f("لحد الساعة","toH",{value:"4 م"})}</div>
@@ -1709,11 +1726,42 @@ function dutyForm(presetKind){
     if(ok){if(kind==="duty"&&ids.length>1)setTimeout(()=>printTeamDuty(fd.date),400);else if(kind==="missiong")setTimeout(()=>printMissionGroup(fd.date),400);else if(kind==="perm"&&newId)setTimeout(()=>printPerm(newId),400);else if(kind==="mission"&&newId)setTimeout(()=>printMission(newId),400);else if(newId)setTimeout(()=>printOneDuty(newId),400)}
     return ok?null:"الحفظ فشل";
   },"سجّل");
+  // اختيار الموظفين اسمًا اسمًا بدل قائمة مربعات مزدحمة
+  const empSearch=$("dutyEmpSearch"), empPick=$("dutyEmpPick"), empAdd=$("dutyEmpAdd");
+  const empSelected=$("dutyEmpSelected"), empCount=$("dutyEmpCount");
+  const empLimit=()=> $("f_kind").value==="missiong" ? 18 : 10;
+  const refreshEmpCount=()=>{const n=empSelected.querySelectorAll('input[name="emps"]:checked').length;empCount.textContent=`${n} / ${empLimit()}`};
+  const filterEmpOptions=()=>{
+    const q=normName(empSearch.value||"");
+    [...empPick.options].forEach((o,i)=>{if(!i){o.hidden=false;return}o.hidden=!!q&&!normName(o.textContent).includes(q)});
+    if(empPick.selectedOptions[0]?.hidden)empPick.value="";
+  };
+  empSearch.oninput=filterEmpOptions;
+  empAdd.onclick=()=>{
+    const id=empPick.value;
+    if(!id){toast("ابحث واختر اسم الموظف الأول");return}
+    if(empSelected.querySelector(`input[name="emps"][value="${CSS.escape(id)}"]`)){toast("الموظف مضاف بالفعل");return}
+    const current=empSelected.querySelectorAll('input[name="emps"]:checked').length;
+    if(current>=empLimit()){toast(`الحد الأقصى ${empLimit()} موظف`);return}
+    const option=empPick.selectedOptions[0], name=option.dataset.name||option.textContent, job=option.dataset.job||"";
+    $("dutyEmpEmpty")?.remove();
+    const row=document.createElement("div");
+    row.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--card,white)";
+    const hidden=document.createElement("input");hidden.type="checkbox";hidden.name="emps";hidden.value=id;hidden.checked=true;hidden.style.display="none";
+    const info=document.createElement("div");info.style.cssText="min-width:0;display:flex;flex-direction:column;gap:2px";
+    const title=document.createElement("strong");title.textContent=name;title.style.cssText="overflow-wrap:anywhere";
+    info.append(title);
+    if(job){const sub=document.createElement("small");sub.className="muted";sub.textContent=job;info.append(sub)}
+    const remove=document.createElement("button");remove.type="button";remove.className="btn ghost danger sm";remove.textContent="حذف";remove.setAttribute("aria-label",`حذف ${name}`);
+    remove.onclick=()=>{row.remove();if(!empSelected.querySelector('input[name="emps"]:checked'))empSelected.innerHTML='<p class="muted" id="dutyEmpEmpty" style="margin:0;padding:10px;text-align:center;border:1px dashed var(--line);border-radius:8px">لم تتم إضافة أي موظف بعد.</p>';refreshEmpCount()};
+    row.append(hidden,info,remove);empSelected.append(row);empPick.value="";empSearch.value="";filterEmpOptions();refreshEmpCount();
+  };
   const sync=()=>{const k=$("f_kind").value,isM=(k==="mission"||k==="missiong"),many=(k==="duty"||k==="missiong");
     $("dutyHours").hidden=k!=="perm";$("dutyReason").hidden=k==="perm";$("dutyMission").hidden=!isM;
     $("dutyMany").hidden=!many;$("dutyOne").hidden=many;
     const dout=$("dutyOut");if(dout)dout.hidden=!(k==="duty"||k==="one");
-    const lbl=$("dutyManyLbl");if(lbl)lbl.textContent=k==="missiong"?"الموظفين (لحد 18 في النموذج)":"الموظفين (لحد 10 في النموذج)";
+    const lbl=$("dutyManyLbl");if(lbl)lbl.textContent="الموظفون المكلفون";
+    if(empCount)empCount.textContent=`${empSelected.querySelectorAll('input[name="emps"]:checked').length} / ${k==="missiong"?18:10}`;
     const rl=document.querySelector('label[for="f_reason"]')||$("dutyReason").querySelector("label");
     if(rl)rl.textContent=isM?"الغرض من المأمورية":(k==="one"?"السبب / العمل المكلف به":"السبب / العمل المكلفين به")};
   $("f_kind").onchange=sync;sync();
