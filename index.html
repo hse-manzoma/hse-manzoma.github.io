@@ -209,6 +209,44 @@ td.n,th.n{font-variant-numeric:tabular-nums;text-align:left;direction:ltr}
 .leave-record-actions{display:flex;flex-wrap:wrap;gap:5px;align-items:center;border-top:1px solid var(--line);padding-top:6px}
 @media(max-width:420px){.leave-record{padding:10px}.leave-record-name{font-size:13.5px}.leave-record-actions .btn{padding:5px 7px}}
 
+/* V10.0.3: مركز الاعتمادات — تصنيف واضح ومساحة مرنة للكمبيوتر والهاتف */
+.ws-approval-center{display:flex;flex-direction:column;gap:12px;min-width:0;width:100%}
+.ws-approval-search{width:100%;min-width:0;box-sizing:border-box}
+.ws-approval-toolbar{display:flex;flex-direction:column;gap:9px;min-width:0}
+.ws-approval-tabs{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.ws-approval-list{display:flex;flex-direction:column;gap:9px;max-height:62vh;overflow:auto;padding:2px;min-width:0}
+.ws-approval-item{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;min-width:0;box-sizing:border-box;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.ws-approval-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:5px}
+.ws-approval-title{font-weight:700;line-height:1.55;white-space:normal;overflow-wrap:anywhere;text-align:right}
+.ws-approval-meta{font-size:12.5px;color:var(--muted);line-height:1.55;white-space:normal;overflow-wrap:anywhere}
+.ws-approval-tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.ws-approval-type{display:inline-flex;align-items:center;border-radius:999px;padding:4px 9px;background:var(--info-soft);color:var(--info);font-size:11.5px;font-weight:700;white-space:nowrap}
+.ws-approval-action{flex:0 0 auto;display:flex;align-items:center;justify-content:flex-end}
+.ws-approval-count{font-size:12px}
+.eq-review-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.eq-review-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 2px;border-top:1px solid var(--line);min-width:0}
+.eq-review-item .grow{flex:1;min-width:0}
+.eq-review-item .t,.eq-review-item .s{white-space:normal;overflow-wrap:anywhere}
+@media(min-width:721px){.sheet:has(.ws-approval-center){width:min(940px,calc(100vw - 48px))}.sheet:has(.ws-approval-center) .form{display:block}.sheet:has(.ws-approval-center) form>.list{max-height:none!important;overflow:visible!important}}
+@media(max-width:720px){.ws-approval-item{align-items:stretch;flex-direction:column;gap:9px;padding:10px}.ws-approval-action{width:100%;justify-content:stretch}.ws-approval-action .btn{width:100%}.ws-approval-tabs .btn{flex:1 1 auto}.ws-approval-list{max-height:58vh}.eq-review-head{align-items:stretch}.eq-review-head>.btn{width:100%}.eq-review-item{align-items:stretch;flex-direction:column}.eq-review-item>.btn{width:100%}}
+/* V15.0.0: إصلاح عرض مركز الاعتمادات — منع انضغاط النصوص وإتاحة تحميل المزيد */
+.sheet:has(.ws-approval-center){width:min(1120px,96vw)!important;max-width:96vw!important}
+.sheet:has(.ws-approval-center) #shForm{display:block!important;width:100%!important;min-width:0!important}
+.sheet:has(.ws-approval-center) #shForm>.list{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;max-height:none!important;overflow:visible!important}
+.ws-approval-center,.ws-approval-toolbar,.ws-approval-list{width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box}
+.ws-approval-list{display:grid!important;grid-template-columns:minmax(0,1fr)!important;align-items:stretch!important;gap:10px!important;max-height:62vh;overflow-y:auto!important;overflow-x:hidden!important;padding:3px!important}
+.ws-approval-item{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;gap:14px!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;direction:rtl!important}
+.ws-approval-main{display:flex!important;flex-direction:column!important;flex:1 1 auto!important;width:auto!important;min-width:0!important;max-width:100%!important;gap:6px!important}
+.ws-approval-title{display:block!important;width:100%!important;min-width:0!important;white-space:normal!important;word-break:normal!important;overflow-wrap:break-word!important;line-height:1.7!important;text-align:right!important}
+.ws-approval-meta{display:block!important;width:100%!important;min-width:0!important;white-space:normal!important;word-break:normal!important;overflow-wrap:break-word!important;line-height:1.7!important}
+.ws-approval-tags{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:7px!important;min-width:0!important}
+.ws-approval-action{display:flex!important;flex:0 0 auto!important;align-items:center!important;justify-content:flex-start!important;max-width:100%!important}
+.ws-approval-action .btn{white-space:normal!important;min-width:112px}
+.ws-approval-more{display:flex!important;justify-content:center!important;width:100%!important;margin:8px 0 4px!important}
+.ws-approval-more .btn{min-width:min(260px,100%)!important}
+@media(max-width:720px){.sheet:has(.ws-approval-center){width:100vw!important;max-width:100vw!important;padding-inline:12px!important}.ws-approval-item{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto!important;gap:9px!important}.ws-approval-action{width:100%!important;justify-content:stretch!important}.ws-approval-action .btn{width:100%!important;min-width:0!important}.ws-approval-list{max-height:56vh!important}.ws-approval-tabs{width:100%!important}.ws-approval-tabs .btn{flex:1 1 120px!important;white-space:normal!important}.ws-approval-type,.ws-approval-tags .pill{white-space:normal!important}}
+
+
 /* sheet */
 .overlay{position:fixed;inset:0;background:rgba(10,16,14,.45);z-index:50;display:flex;justify-content:flex-start}
 .sheet{direction:rtl;background:var(--surface);width:min(560px,100%);height:100%;overflow-y:auto;padding:20px max(18px,env(safe-area-inset-left,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-right,0px));box-shadow:0 0 40px rgba(0,0,0,.25);padding-top:calc(20px + env(safe-area-inset-top,0px))}
@@ -2442,7 +2480,7 @@ function hseFinal(){const a=myAccess();return !!a&&(can("ptw.final")||tabLevel("
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="10.0.1";
+const APP_VER="10.0.3";
 const APP_BUILD="2026-12-12";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -2845,7 +2883,7 @@ VIEWS.equip={
     const searchQuery=normName(ui.eqQ||""),searchMatches=q=>!searchQuery||normName(searchKey(q)).includes(searchQuery),searchCount=L.filter(searchMatches).length;
     const due=allL.filter(eqDue).length,bad=allL.filter(q=>eqOk(q)===false).length,doneMonth=allL.filter(q=>(lastInsp(q)?.date||"").slice(0,7)===today().slice(0,7)).length;
     const prints={ext:`${canWrite?`<button class="btn primary" onclick="fxNew()">+ جولة حصر الطفايات</button>`:""}<button class="btn" onclick="printExtList()">حصر الطفايات (10-09)</button><button class="btn" onclick="printExtDailyAll()" title="كارت يومي لكل طفاية — شهر كامل">🗓️ كروت يومية</button>`,firebox:`<button class="btn" onclick="printFireboxCards()">كروت الصناديق (10-03)</button>`,emerg:`<button class="btn" onclick="printEmergList()">حصر أجهزة الطوارئ (10-01)</button>`,machine:`<button class="btn" onclick="printMachineList()">Machine Data (08-01)</button>`,tower:""}[k]||"";
-    const pendingEqReviews=eqPendingReviews();const reviewHTML=inspectionCanApprove()&&pendingEqReviews.length?`<section class="card" style="margin:10px 0;border-inline-start:4px solid var(--warn)"><h3 style="margin-top:0">⏳ فحوصات معدات محالة لك للاعتماد (${pendingEqReviews.length})</h3><div class="list">${pendingEqReviews.slice(0,8).map(({q,h,index})=>`<div class="li"><div class="grow"><div class="t">${esc(EQ_K[q.kind]?.one||"معدة")} ${esc(q.serial||q.code||q.name||"")}</div><div class="s">${esc(h.by||"الفاحص")} · ${fmtDate(h.date)} · محال لك${q.place?" · "+esc(q.place):""}</div></div><button type="button" class="btn sm primary" onclick="eqReview('${q.id}',${index})">مراجعة واعتماد</button></div>`).join("")}</div>${pendingEqReviews.length>8?`<div class="muted">ويوجد ${pendingEqReviews.length-8} فحص آخر محال لك.</div>`:""}</section>`:"";
+    const pendingEqReviews=eqPendingReviews();const reviewHTML=inspectionCanApprove()&&pendingEqReviews.length?`<section class="card eq-review-queue" style="margin:10px 0;border-inline-start:4px solid var(--warn)"><div class="eq-review-head"><div><h3 style="margin:0">⏳ فحوصات معدات محالة لك للاعتماد</h3><div class="muted" style="margin-top:4px">${pendingEqReviews.length} فحصًا ينتظر مراجعتك</div></div><button type="button" class="btn sm primary" onclick="wsFocus('revForms','equipment')">عرض الكل (${pendingEqReviews.length})</button></div><div class="list">${pendingEqReviews.slice(0,5).map(({q,h,index})=>`<div class="eq-review-item"><div class="grow"><div class="t">${esc(EQ_K[q.kind]?.one||"معدة")} · ${esc(q.serial||q.code||q.name||"بدون كود")}</div><div class="s">الفاحص: ${esc(h.by||"غير مسجل")} · ${fmtDate(h.date)}${q.place?" · "+esc(q.place):""}</div></div><button type="button" class="btn sm primary" onclick="eqReview('${q.id}',${index})">افتح للمراجعة</button></div>`).join("")}</div></section>`:"";
     $("eqBody").innerHTML=reviewHTML+`
     <div class="grid g4" style="margin:12px 0"><button type="button" class="card tile eq-filter-tile" data-eq-filter="all" aria-pressed="${ui.eqFilter==="all"}" title="عرض كل ${K.ar}"><span class="lbl">العدد · الكل</span><b class="val">${allL.length}</b></button><button type="button" class="card tile eq-filter-tile ${due?"alert":""}" data-eq-filter="due" aria-pressed="${ui.eqFilter==="due"}" title="عرض المعدات التي تحتاج فحصًا"> <span class="lbl">${K.monthly?"محتاج فحص الشهر ده":"فحصها جه أو عدّى"}</span><b class="val">${due}</b></button><button type="button" class="card tile eq-filter-tile ${bad?"alert":""}" data-eq-filter="bad" aria-pressed="${ui.eqFilter==="bad"}" title="عرض المعدات غير الصالحة"><span class="lbl">غير صالح</span><b class="val">${bad}</b></button><button type="button" class="card tile eq-filter-tile" data-eq-filter="month" aria-pressed="${ui.eqFilter==="month"}" title="عرض ما تم فحصه هذا الشهر"><span class="lbl">اتفحص الشهر ده</span><b class="val">${doneMonth}</b></button></div>
     <div class="filters" style="flex-wrap:wrap">${["ext","firebox","emerg"].includes(k)?`<button class="btn primary" onclick="eqForm('${k}')">+ ${K.one}</button>`:""}<div class="grow"></div>${L.length?prints:""}</div>
@@ -10621,30 +10659,65 @@ function pgBarMount(){
 /* ===== وصلات مباشرة: كل تنبيه يفتح بالظبط البنود اللي اتعدّت، مش الصفحة كلها ===== */
 function wsFocusClose(){const r=$("overlayRoot");if(r)r.innerHTML=""}
 
-/* مركز الاعتمادات — عرض سريع للمعلّق والسابق مع اسم المعتمد */
-let _wsApprovalMode="pending",_wsApprovalQuery="";
+/* مركز الاعتمادات الذكي V15.0.0 — عرض متجاوب + تحميل المزيد + نصوص عربية واضحة */
+let _wsApprovalMode="pending",_wsApprovalQuery="",_wsApprovalCategory="all",_wsApprovalTypeFilter="all",_wsApprovalLimit=8;
 function wsApprovalName(r){const a=r?.review||r?.approved||{};return a.name||profName(profOf(a.by))||empName(profOf(a.by)?.emp_id)||"اسم المعتمد غير مسجل"}
-function wsApprovalItems(){return (S.records||[]).filter(r=>canReview(r)&&(needsReview(r)||r.review||r.approved)).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||Number(b.createdAt||0)-Number(a.createdAt||0))}
+function wsApprovalTypeKey(r){
+  if(r?._approvalKind==="equipment")return "equipment";
+  const title=String(FORMS2?.[r.form]?.title||"");
+  const raw=String(r?.form||"");
+  if(/حادث|إصابة|incident|accident/i.test(title+" "+raw))return "incidents";
+  if(/تفتيش|فحص|checklist|inspection/i.test(title+" "+raw))return "inspection";
+  if(/توعية|محاضرة|تدريب|toolbox|training|tbt/i.test(title+" "+raw))return "training";
+  if(/مخالفة|ملاحظة|عدم مطابقة|unsafe|violation|observation/i.test(title+" "+raw))return "observations";
+  if(/تصريح|permit|ptw/i.test(title+" "+raw))return "permits";
+  return "other";
+}
+function wsApprovalType(r){return ({equipment:"فحوصات المعدات",incidents:"تقارير الحوادث",inspection:"التفتيش والفحص",training:"التوعية والتدريب",observations:"الملاحظات والمخالفات",permits:"التصاريح",other:"سجلات ونماذج أخرى"})[wsApprovalTypeKey(r)]||"سجلات ونماذج أخرى"}
+function wsApprovalTypeOptions(){return [["all","كل أنواع السجلات"],["incidents","تقارير الحوادث"],["inspection","التفتيش والفحص"],["training","التوعية والتدريب"],["observations","الملاحظات والمخالفات"],["permits","التصاريح"],["equipment","فحوصات المعدات"],["other","سجلات ونماذج أخرى"]]}
+function wsApprovalItems(){
+  const records=(S.records||[]).filter(r=>canReview(r)&&(needsReview(r)||r.review||r.approved)).map(r=>({...r,_approvalKind:"record"}));
+  const equipment=[];
+  if(inspectionCanApprove())for(const q of S.equipment||[])for(let index=0;index<(q.insp||[]).length;index++){
+    const h=q.insp[index];
+    const assigned=(h.reviewTo===ME.id)||(h.review?.by===ME.id);
+    if(h?.reviewRequired&&assigned&&(h.review?.status==="approved"||h.review?.status!="returned"))equipment.push({_approvalKind:"equipment",q,h,index,id:`${q.id}:${index}`,date:h.date,createdAt:Date.parse(h.date||"")||0,review:h.review||null});
+  }
+  return [...records,...equipment].sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||Number(b.createdAt||0)-Number(a.createdAt||0));
+}
 function wsApprovalRow(r){
-  const done=recApproved(r),title=FORMS2?.[r.form]?.title||r.form||"نموذج";
-  const detail=[fmtDate(r.date),r.createdBy?(profName(profOf(r.createdBy))||""):"",r.f?.desc||r.f?.place||""].filter(Boolean).join(" · ");
-  const state=done?`<span class="pill p-appr">تم اعتماده بواسطة: ${esc(wsApprovalName(r))}</span>`:`<span class="pill p-open">بانتظار مراجعتك</span>`;
-  const action=done?`<span class="btn sm ghost" style="pointer-events:none">👁 عرض السجل</span>`:`<span class="btn sm primary" style="pointer-events:none">⚡ افتح للمراجعة</span>`;
-  return `<button type="button" class="li" style="width:100%;text-align:right;background:none;border:0;border-bottom:1px solid var(--line);font:inherit;color:inherit;cursor:pointer" onclick="wsFocusClose();printRecord('${String(r.id).replace(/'/g,"&#39;")}')"><div class="grow" style="min-width:0"><div class="t">${esc(title)}</div><div class="s">${esc(detail)}</div><div style="margin-top:5px">${state}</div></div>${action}</button>`;
+  const equipment=r._approvalKind==="equipment",done=equipment?r.review?.status==="approved":recApproved(r);
+  const title=equipment?`${EQ_K[r.q?.kind]?.one||"معدة"} · ${r.q?.serial||r.q?.code||r.q?.name||"بدون كود"}`:(FORMS2?.[r.form]?.title||r.form||"نموذج");
+  const detail=equipment?[`الفاحص: ${r.h?.by||"غير مسجل"}`,fmtDate(r.h?.date),r.q?.place].filter(Boolean).join(" · "):[fmtDate(r.date),r.createdBy?(profName(profOf(r.createdBy))||""):"",r.f?.desc||r.f?.place||""].filter(Boolean).join(" · ");
+  const state=done?`<span class="pill p-appr">تم اعتماده بواسطة: ${esc(equipment?(r.review?.name||wsApprovalName(r)):wsApprovalName(r))}</span>`:`<span class="pill p-open">بانتظار مراجعتك</span>`;
+  const action=done?(equipment?`<button type="button" class="btn sm ghost" onclick="eqLastCard('${r.q.id}','${r.q.kind}')">عرض الفحص</button>`:`<button type="button" class="btn sm ghost" onclick="printRecord('${String(r.id).replace(/'/g,"&#39;")}')">عرض السجل</button>`):(equipment?`<button type="button" class="btn sm primary" onclick="eqReview('${r.q.id}',${r.index})">افتح للمراجعة</button>`:`<button type="button" class="btn sm primary" onclick="printRecord('${String(r.id).replace(/'/g,"&#39;")}')">افتح للمراجعة</button>`);
+  return `<article class="ws-approval-item"><div class="ws-approval-main"><div class="ws-approval-title">${esc(title)}</div><div class="ws-approval-meta">${esc(detail)}</div><div class="ws-approval-tags"><span class="ws-approval-type">${esc(wsApprovalType(r))}</span>${state}</div></div><div class="ws-approval-action">${action}</div></article>`;
 }
 function wsApprovalRender(){
-  const all=wsApprovalItems(),pending=all.filter(r=>!recApproved(r)),done=all.filter(recApproved);
-  const mode=_wsApprovalMode,q=normName(_wsApprovalQuery||""),base=mode==="all"?all:mode==="approved"?done:pending;
-  const shown=base.filter(r=>!q||normName([FORMS2?.[r.form]?.title,r.form,r.date,profName(profOf(r.createdBy)),r.f?.desc,r.f?.place,wsApprovalName(r)].join(" ")).includes(q));
-  const rows=$("wsApprovalRows");if(rows)rows.innerHTML=shown.length?shown.map(wsApprovalRow).join(""):`<div class="card">${emptyState(mode==="pending"?"لا توجد اعتمادات معلقة":"لا توجد سجلات في هذا العرض","جرّب تغيير التبويب أو كلمة البحث.")}</div>`;
-  const counts=$("wsApprovalCounts");if(counts)counts.textContent=`${shown.length} من ${base.length} سجل`;
+  const all=wsApprovalItems(),pending=all.filter(r=>r._approvalKind==="equipment"?r.review?.status!=="approved":!recApproved(r)),done=all.filter(r=>r._approvalKind==="equipment"?r.review?.status==="approved":recApproved(r));
+  const mode=_wsApprovalMode,q=normName(_wsApprovalQuery||""),statusBase=mode==="all"?all:mode==="approved"?done:pending;
+  const base=_wsApprovalCategory==="all"?statusBase:statusBase.filter(r=>_wsApprovalCategory==="equipment"?r._approvalKind==="equipment":r._approvalKind!=="equipment");
+  const typed=_wsApprovalTypeFilter==="all"?base:base.filter(r=>wsApprovalTypeKey(r)===_wsApprovalTypeFilter);
+  const shown=typed.filter(r=>!q||normName([r._approvalKind==="equipment"?`${EQ_K[r.q?.kind]?.one||"معدة"} ${r.q?.serial||r.q?.code||r.q?.name||""}`:FORMS2?.[r.form]?.title,r.form,r.date,r._approvalKind==="equipment"?r.h?.by:profName(profOf(r.createdBy)),r.f?.desc,r.f?.place,wsApprovalName(r),wsApprovalType(r)].join(" ")).includes(q));
+  const rows=$("wsApprovalRows");
+  if(rows){
+    const visible=shown.slice(0,_wsApprovalLimit),remaining=Math.max(0,shown.length-visible.length);
+    rows.innerHTML=visible.length?visible.map(wsApprovalRow).join(""):`<div class="card">${emptyState(mode==="pending"?"لا توجد اعتمادات معلقة":"لا توجد سجلات في هذا العرض","جرّب تغيير التصنيف أو كلمة البحث.")}</div>`;
+    if(remaining)rows.insertAdjacentHTML("beforeend",`<div class="ws-approval-more"><button type="button" class="btn primary" onclick="wsApprovalMore()">عرض المزيد من الاعتمادات (${remaining})</button></div>`);
+  }
+  const counts=$("wsApprovalCounts");if(counts)counts.textContent=`عرض ${Math.min(shown.length,_wsApprovalLimit)} من ${shown.length} سجل مطابق · إجمالي التصنيف ${typed.length}`;
+  const typeSelect=$("wsApprovalTypeFilter");if(typeSelect&&typeSelect.value!==_wsApprovalTypeFilter)typeSelect.value=_wsApprovalTypeFilter;
   ["pending","approved","all"].forEach(k=>{const b=$("wsApprovalTab_"+k);if(b)b.classList.toggle("primary",mode===k)});
+  ["all","records","equipment"].forEach(k=>{const b=$("wsApprovalCat_"+k);if(b)b.classList.toggle("primary",_wsApprovalCategory===k)});
 }
-function wsApprovalSwitch(mode){_wsApprovalMode=mode;wsApprovalRender()}
-function wsApprovalSearch(value){_wsApprovalQuery=value||"";wsApprovalRender()}
+function wsApprovalMore(){_wsApprovalLimit+=8;wsApprovalRender()}
+function wsApprovalSwitch(mode){_wsApprovalMode=mode;_wsApprovalLimit=8;wsApprovalRender()}
+function wsApprovalCategorySwitch(category){_wsApprovalCategory=category;_wsApprovalLimit=8;if(category==="equipment")_wsApprovalTypeFilter="all";else if(_wsApprovalTypeFilter==="equipment")_wsApprovalTypeFilter="all";wsApprovalRender()}
+function wsApprovalTypeSwitch(value){_wsApprovalTypeFilter=value||"all";_wsApprovalLimit=8;wsApprovalRender()}
+function wsApprovalSearch(value){_wsApprovalQuery=value||"";_wsApprovalLimit=8;wsApprovalRender()}
 function wsApprovalCenterHtml(){
-  const all=wsApprovalItems(),pending=all.filter(r=>!recApproved(r)).length,done=all.filter(recApproved).length;
-  return `<div class="form" style="gap:8px"><input type="search" placeholder="ابحث باسم النموذج أو الموظف أو التاريخ..." value="${esc(_wsApprovalQuery)}" oninput="wsApprovalSearch(this.value)" style="width:100%"><div class="row-actions" style="display:flex;gap:6px;flex-wrap:wrap"><button id="wsApprovalTab_pending" class="btn sm ${_wsApprovalMode==="pending"?"primary":""}" onclick="wsApprovalSwitch('pending')">المعلقة (${pending})</button><button id="wsApprovalTab_approved" class="btn sm ${_wsApprovalMode==="approved"?"primary":""}" onclick="wsApprovalSwitch('approved')">المعتمدة (${done})</button><button id="wsApprovalTab_all" class="btn sm ${_wsApprovalMode==="all"?"primary":""}" onclick="wsApprovalSwitch('all')">عرض الكل (${all.length})</button></div><div class="muted" id="wsApprovalCounts"></div><div id="wsApprovalRows" class="list" style="max-height:58vh;overflow:auto"></div></div>`;
+  const all=wsApprovalItems(),pending=all.filter(r=>r._approvalKind==="equipment"?r.review?.status!=="approved":!recApproved(r)).length,done=all.length-pending;
+  return `<div class="ws-approval-center"><input class="ws-approval-search" type="search" placeholder="ابحث باسم النموذج أو المعدة أو الموظف أو التاريخ..." value="${esc(_wsApprovalQuery)}" oninput="wsApprovalSearch(this.value)"><div class="ws-approval-toolbar"><div class="ws-approval-tabs"><button id="wsApprovalTab_pending" class="btn sm ${_wsApprovalMode==="pending"?"primary":""}" onclick="wsApprovalSwitch('pending')">المعلقة (${pending})</button><button id="wsApprovalTab_approved" class="btn sm ${_wsApprovalMode==="approved"?"primary":""}" onclick="wsApprovalSwitch('approved')">المعتمدة (${done})</button><button id="wsApprovalTab_all" class="btn sm ${_wsApprovalMode==="all"?"primary":""}" onclick="wsApprovalSwitch('all')">عرض الكل (${all.length})</button></div><div class="ws-approval-tabs"><button id="wsApprovalCat_all" class="btn sm ${_wsApprovalCategory==="all"?"primary":""}" onclick="wsApprovalCategorySwitch('all')">كل التصنيفات</button><button id="wsApprovalCat_records" class="btn sm ${_wsApprovalCategory==="records"?"primary":""}" onclick="wsApprovalCategorySwitch('records')">النماذج والسجلات</button><button id="wsApprovalCat_equipment" class="btn sm ${_wsApprovalCategory==="equipment"?"primary":""}" onclick="wsApprovalCategorySwitch('equipment')">فحوصات المعدات</button></div><div class="field"><label for="wsApprovalTypeFilter">تصنيف السجل</label><select id="wsApprovalTypeFilter" class="ws-approval-search" onchange="wsApprovalTypeSwitch(this.value)">${wsApprovalTypeOptions().map(([v,t])=>`<option value="${v}" ${_wsApprovalTypeFilter===v?"selected":""}>${t}</option>`).join("")}</select></div></div><div class="muted ws-approval-count" id="wsApprovalCounts"></div><div id="wsApprovalRows" class="ws-approval-list"></div></div>`;
 }
 function wsFocusDefs(){
   const P=(typeof pendingForMe==="function")?pendingForMe():{sup:[],final:[],mine:[]};
@@ -10671,7 +10744,8 @@ function wsFocusDefs(){
       html:()=>(typeof CHECKLIST_FORMS!=="undefined"?CHECKLIST_FORMS:[]).map(fid=>`<button type="button" class="li" style="width:100%;text-align:right;background:none;border:0;border-bottom:1px solid var(--line);font:inherit;color:inherit;cursor:pointer" onclick="wsFocusClose();recordForm('${fid}')"><div class="grow"><div class="t">${esc(FORMS2?.[fid]?.title||fid)}</div><div class="s" dir="ltr" style="text-align:right">${esc(fid)}</div></div><span class="btn sm primary" style="pointer-events:none">+ سجّل</span></button>`).join("")}
   };
 }
-async function wsFocus(kind){
+async function wsFocus(kind,approvalCategory){
+  if(kind==="revForms"&&approvalCategory)_wsApprovalCategory=approvalCategory;
   const d=wsFocusDefs()[kind];
   if(!d){toast("مفيش بنود");return}
   if(kind==="revForms"||kind==="inspToday"||kind==="signForms"){try{await loadForms2()}catch(e){}}
