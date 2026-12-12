@@ -10621,30 +10621,37 @@ function pgBarMount(){
 /* ===== وصلات مباشرة: كل تنبيه يفتح بالظبط البنود اللي اتعدّت، مش الصفحة كلها ===== */
 function wsFocusClose(){const r=$("overlayRoot");if(r)r.innerHTML=""}
 
-/* مركز الاعتمادات — عرض سريع للمعلّق والسابق مع اسم المعتمد */
-let _wsApprovalMode="pending",_wsApprovalQuery="";
+/* مركز الاعتمادات الذكي — تصنيف السجل وعرض الكل */
+let _wsApprovalMode="pending",_wsApprovalQuery="",_wsApprovalGroupFilter="all";
 function wsApprovalName(r){const a=r?.review||r?.approved||{};return a.name||profName(profOf(a.by))||empName(profOf(a.by)?.emp_id)||"اسم المعتمد غير مسجل"}
-function wsApprovalItems(){return (S.records||[]).filter(r=>canReview(r)&&(needsReview(r)||r.review||r.approved)).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||Number(b.createdAt||0)-Number(a.createdAt||0))}
+function wsApprovalGroup(r){const g=FORMS2?.[r.form]?.group||"other";return ({daily:"السجلات اليومية",inspect:"قوائم التفتيش",equip:"المعدات",emerg:"الطوارئ",other:"تصاريح وسجلات أخرى"})[g]||"تصاريح وسجلات أخرى"}
+function wsApprovalItems(){return (S.records||[]).filter(r=>canReview(r)&&(needsReview(r)||recApproved(r)||!!r.review)).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||Number(b.createdAt||0)-Number(a.createdAt||0))}
 function wsApprovalRow(r){
-  const done=recApproved(r),title=FORMS2?.[r.form]?.title||r.form||"نموذج";
-  const detail=[fmtDate(r.date),r.createdBy?(profName(profOf(r.createdBy))||""):"",r.f?.desc||r.f?.place||""].filter(Boolean).join(" · ");
-  const state=done?`<span class="pill p-appr">تم اعتماده بواسطة: ${esc(wsApprovalName(r))}</span>`:`<span class="pill p-open">بانتظار مراجعتك</span>`;
-  const action=done?`<span class="btn sm ghost" style="pointer-events:none">👁 عرض السجل</span>`:`<span class="btn sm primary" style="pointer-events:none">⚡ افتح للمراجعة</span>`;
-  return `<button type="button" class="li" style="width:100%;text-align:right;background:none;border:0;border-bottom:1px solid var(--line);font:inherit;color:inherit;cursor:pointer" onclick="wsFocusClose();printRecord('${String(r.id).replace(/'/g,"&#39;")}')"><div class="grow" style="min-width:0"><div class="t">${esc(title)}</div><div class="s">${esc(detail)}</div><div style="margin-top:5px">${state}</div></div>${action}</button>`;
+ const done=recApproved(r),pending=needsReview(r),title=FORMS2?.[r.form]?.title||r.form||"نموذج";
+ const detail=[fmtDate(r.date),r.createdBy?(profName(profOf(r.createdBy))||""):"",r.f?.desc||r.f?.place||""].filter(Boolean).join(" · ");
+ const state=done?`<span class="pill p-appr">معتمد بواسطة: ${esc(wsApprovalName(r))}</span>`:pending?`<span class="pill p-open">مطلوب مراجعته</span>`:`<span class="pill">مراجعة سابقة / مُعاد للتعديل</span>`;
+ const action=done?`<span class="btn sm ghost" style="pointer-events:none">👁 عرض السجل</span>`:pending?`<span class="btn sm primary" style="pointer-events:none">⚡ افتح للمراجعة</span>`:`<span class="btn sm ghost" style="pointer-events:none">👁 عرض التفاصيل</span>`;
+ return `<button type="button" class="li" style="width:100%;min-width:0;box-sizing:border-box;text-align:right;background:none;border:0;border-bottom:1px solid var(--line);font:inherit;color:inherit;cursor:pointer" onclick="wsFocusClose();printRecord('${String(r.id).replace(/'/g,"&#39;")}')"><div class="grow" style="min-width:0;overflow-wrap:anywhere"><div class="t">${esc(title)}</div><div class="s">${esc(detail)}</div><div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap"><span class="pill">${esc(wsApprovalGroup(r))}</span>${state}</div></div>${action}</button>`;
 }
 function wsApprovalRender(){
-  const all=wsApprovalItems(),pending=all.filter(r=>!recApproved(r)),done=all.filter(recApproved);
-  const mode=_wsApprovalMode,q=normName(_wsApprovalQuery||""),base=mode==="all"?all:mode==="approved"?done:pending;
-  const shown=base.filter(r=>!q||normName([FORMS2?.[r.form]?.title,r.form,r.date,profName(profOf(r.createdBy)),r.f?.desc,r.f?.place,wsApprovalName(r)].join(" ")).includes(q));
-  const rows=$("wsApprovalRows");if(rows)rows.innerHTML=shown.length?shown.map(wsApprovalRow).join(""):`<div class="card">${emptyState(mode==="pending"?"لا توجد اعتمادات معلقة":"لا توجد سجلات في هذا العرض","جرّب تغيير التبويب أو كلمة البحث.")}</div>`;
-  const counts=$("wsApprovalCounts");if(counts)counts.textContent=`${shown.length} من ${base.length} سجل`;
-  ["pending","approved","all"].forEach(k=>{const b=$("wsApprovalTab_"+k);if(b)b.classList.toggle("primary",mode===k)});
+ const all=wsApprovalItems(),pending=all.filter(needsReview),done=all.filter(recApproved),mode=_wsApprovalMode,q=normName(_wsApprovalQuery||"");
+ const base=(mode==="all"?all:mode==="approved"?done:pending).filter(r=>_wsApprovalGroupFilter==="all"||(FORMS2?.[r.form]?.group||"other")===_wsApprovalGroupFilter);
+ const shown=base.filter(r=>!q||normName([FORMS2?.[r.form]?.title,r.form,r.date,profName(profOf(r.createdBy)),r.f?.desc,r.f?.place,wsApprovalName(r),wsApprovalGroup(r)].join(" ")).includes(q));
+ const rows=$("wsApprovalRows");if(rows)rows.innerHTML=shown.length?shown.map(wsApprovalRow).join(""):`<div class="card">${emptyState(mode==="pending"?"لا توجد اعتمادات مطلوبة حاليًا":"لا توجد سجلات في هذا العرض","غيّر التصنيف أو حالة الاعتماد أو كلمة البحث.")}</div>`;
+ const counts=$("wsApprovalCounts");if(counts)counts.textContent=`عرض ${shown.length} من ${base.length} سجل`;
+ ["pending","approved","all"].forEach(k=>{const b=$("wsApprovalTab_"+k);if(b)b.classList.toggle("primary",mode===k)});
 }
 function wsApprovalSwitch(mode){_wsApprovalMode=mode;wsApprovalRender()}
+function wsApprovalSetGroup(value){_wsApprovalGroupFilter=value||"all";wsApprovalRender()}
 function wsApprovalSearch(value){_wsApprovalQuery=value||"";wsApprovalRender()}
 function wsApprovalCenterHtml(){
-  const all=wsApprovalItems(),pending=all.filter(r=>!recApproved(r)).length,done=all.filter(recApproved).length;
-  return `<div class="form" style="gap:8px"><input type="search" placeholder="ابحث باسم النموذج أو الموظف أو التاريخ..." value="${esc(_wsApprovalQuery)}" oninput="wsApprovalSearch(this.value)" style="width:100%"><div class="row-actions" style="display:flex;gap:6px;flex-wrap:wrap"><button id="wsApprovalTab_pending" class="btn sm ${_wsApprovalMode==="pending"?"primary":""}" onclick="wsApprovalSwitch('pending')">المعلقة (${pending})</button><button id="wsApprovalTab_approved" class="btn sm ${_wsApprovalMode==="approved"?"primary":""}" onclick="wsApprovalSwitch('approved')">المعتمدة (${done})</button><button id="wsApprovalTab_all" class="btn sm ${_wsApprovalMode==="all"?"primary":""}" onclick="wsApprovalSwitch('all')">عرض الكل (${all.length})</button></div><div class="muted" id="wsApprovalCounts"></div><div id="wsApprovalRows" class="list" style="max-height:58vh;overflow:auto"></div></div>`;
+ const all=wsApprovalItems(),pending=all.filter(needsReview).length,done=all.filter(recApproved).length;
+ const groups=[["all","كل التصنيفات"],["daily","السجلات اليومية"],["inspect","قوائم التفتيش"],["equip","المعدات"],["emerg","الطوارئ"],["other","تصاريح وسجلات أخرى"]];
+ return `<div class="form" style="gap:10px;min-width:0">
+ <input type="search" placeholder="ابحث باسم النموذج أو الموظف أو التاريخ..." value="${esc(_wsApprovalQuery)}" oninput="wsApprovalSearch(this.value)" style="width:100%;min-width:0;box-sizing:border-box">
+ <div class="row-actions" style="display:flex;gap:6px;flex-wrap:wrap"><button id="wsApprovalTab_pending" class="btn sm ${_wsApprovalMode==="pending"?"primary":""}" onclick="wsApprovalSwitch('pending')">المطلوبة (${pending})</button><button id="wsApprovalTab_approved" class="btn sm ${_wsApprovalMode==="approved"?"primary":""}" onclick="wsApprovalSwitch('approved')">المعتمدة (${done})</button><button id="wsApprovalTab_all" class="btn sm ${_wsApprovalMode==="all"?"primary":""}" onclick="wsApprovalSwitch('all')">عرض الكل (${all.length})</button></div>
+ <select aria-label="تصنيف السجل" value="${_wsApprovalGroupFilter}" onchange="wsApprovalSetGroup(this.value)" style="width:100%;max-width:100%;min-height:42px;box-sizing:border-box">${groups.map(([v,l])=>`<option value="${v}" ${_wsApprovalGroupFilter===v?"selected":""}>${l}</option>`).join("")}</select>
+ <div class="muted" id="wsApprovalCounts"></div><div id="wsApprovalRows" class="list" style="max-height:min(58vh,620px);overflow:auto;min-width:0;overscroll-behavior:contain"></div></div>`;
 }
 function wsFocusDefs(){
   const P=(typeof pendingForMe==="function")?pendingForMe():{sup:[],final:[],mine:[]};
