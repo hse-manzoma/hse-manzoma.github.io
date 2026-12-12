@@ -2480,7 +2480,7 @@ function hseFinal(){const a=myAccess();return !!a&&(can("ptw.final")||tabLevel("
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="15.1.1";
+const APP_VER="15.1.2";
 const APP_BUILD="2026-12-12";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -2784,7 +2784,7 @@ function eqInspectionFoundOnDate(q,date){
   return hit?{date:hit.date,by:hit.inspector1||hit.inspector2||"",id:hit.id,src:"سجل الفحوصات"}:null;
 }
 function eqInspectionExistsOnDate(q,date){return !!eqInspectionFoundOnDate(q,date)}
-function inspectionDailyKey(data){if(!data.date)return "legacy:"+(data.id||JSON.stringify(data));const code=inspCodeKey(data.code);return [data.date,code||[normName(data.equipType||""),normName(data.project||""),data.ownership||"company"].join("|")].join("::")}
+function inspectionDailyKey(data){if(!data.date)return "legacy:"+(data.id||JSON.stringify(data));const code=inspCodeKey(data.code),type=normName(data.equipType||""),project=normName(data.project||""),owner=data.ownership||"company";/* نفس الكود قد يتكرر على ونش ومعدة أخرى؛ النوع جزء من هوية الفحص */return code?[data.date,code,type,project,owner].join("::"):[data.date,type,project,owner].join("::")}
 function inspectionDailyDocId(data){let h=2166136261;for(const ch of inspectionDailyKey(data)){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return "daily_"+(h>>>0).toString(36)}
 function inspectionDailyGroups(rows){const groups=new Map();for(let i=0;i<(rows||[]).length;i++){const x=rows[i],code=inspCodeKey(x.code);const dayKey=inspectionDailyKey(x),key=code?dayKey:dayKey+"::uncoded:"+(x.id||i);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(x)}return [...groups.values()].map(items=>items.sort((a,b)=>((b.review?.status==="approved")?2:(b.sig1?1:0))-((a.review?.status==="approved")?2:(a.sig1?1:0))||((a.createdAt||0)-(b.createdAt||0)))).map(items=>({record:items[0],items}))}
 function inspectionRecordDuplicate(data,skipId=""){const code=inspCodeKey(data.code),project=normName(data.project||""),type=normName(data.equipType||""),ownership=data.ownership||"company";const same=(x)=>{if(x.id===skipId||x.date!==data.date)return false;const xc=inspCodeKey(x.code);if(code||xc)return !!code&&!!xc&&code===xc&&(!type||!normName(x.equipType||"")||normName(x.equipType||"")===type);return normName(x.equipType||"")===type&&normName(x.project||"")===project&&(x.ownership||"company")===ownership};const record=(S.inspections||[]).find(same);if(record)return record;const matchingEquipment=(S.equipment||[]).find(q=>{const ids=[q.code,q.serial].map(inspCodeKey).filter(k=>k&&inspKeyUsable(k));return code&&ids.includes(code)&&inspEquipTypeOk(q,data.equipType)});return matchingEquipment&&eqInspectionExistsOnDate(matchingEquipment,data.date)?{...matchingEquipment,equipType:EQ_K[matchingEquipment.kind]?.one||matchingEquipment.kind,code:matchingEquipment.code||matchingEquipment.serial}:null}
@@ -2820,14 +2820,14 @@ async function addInspectionEquipment(id){
     return null;
   },"إضافة وربط المعدة");
 }
-function inspectionNeedsPeriodicSync(x){const code=inspCodeKey(x?.code);if(!code)return false;const q=(S.equipment||[]).find(e=>[e.code,e.serial].some(v=>inspCodeKey(v)===code));return !q||!(q.insp||[]).some(h=>h.sourceInspectionId===x.id)}
+function inspectionNeedsPeriodicSync(x){const code=inspCodeKey(x?.code);if(!code)return false;const q=(S.equipment||[]).find(e=>e.active!==false&&[e.code,e.serial].some(v=>inspCodeKey(v)===code)&&inspEquipTypeOk(e,x.equipType));return !q||!(q.insp||[]).some(h=>h.sourceInspectionId===x.id)}
 function syncInspectionsToPeriodicEquipment(){
   if(!canWrite){toast("مالكش صلاحية إضافة أصول");return}
   const groups=inspectionDailyGroups(S.inspections||[]).map(g=>g.record),pending=groups.filter(inspectionNeedsPeriodicSync),noCode=groups.filter(x=>!inspCodeKey(x.code)).length;
   if(!pending.length){toast(noCode?`مفيش سجلات بكود معدة للربط؛ ${noCode} سجل من غير كود محتاج تحديث يدوي`:"كل الفحوصات مرتبطة بالفعل بأصول الفحص الدوري");return}
   openSheet("إضافة الفحوصات المسجلة إلى المعدات الدورية",`<p>سيتم ربط <b>${pending.length}</b> سجل فحص سابق بأصل المعدة المطابق للكود، أو إنشاء أصل جديد بالقسم المناسب عند عدم وجوده.</p><p class="muted">التصنيف يحدد تلقائيًا من نوع المعدة. السجلات التي لا تحتوي على كود لن تُرحّل حتى لا تختلط معدات مختلفة. ${noCode?`عدد السجلات بلا كود: ${noCode}.` : ""}</p><div class="banner">لن تُحذف أو تُكرر سجلات الفحص؛ سيُستخدم كود المعدة لمنع تكرار الأصل.</div>`,async()=>{
     const fresh=inspectionDailyGroups(S.inspections||[]).map(g=>g.record).filter(inspectionNeedsPeriodicSync);let linked=0,created=0;
-    const ok=await write(async()=>{for(const x of fresh){const code=inspCodeKey(x.code);let q=(S.equipment||[]).find(e=>[e.code,e.serial].some(v=>inspCodeKey(v)===code));if(!q){const kind=inferPeriodicEquipmentKind(x.equipType),data={kind,name:x.equipType||EQ_K[kind].one,code:String(x.code||"").trim(),serial:String(x.code||"").trim(),place:x.project||"",active:true,insp:[],next:addMonths(x.date||today(),1),createdAt:Date.now()};const ref=await db.collection("equipment").add(data);q={...data,id:ref.id};S.equipment.push(q);created++}const result=await linkInspectionToPeriodicEquipment(x,x.id);if(result.linked)linked++}},`تم ربط ${linked} فحص وإنشاء ${created} أصل`);
+    const ok=await write(async()=>{for(const x of fresh){const code=inspCodeKey(x.code);let q=(S.equipment||[]).find(e=>e.active!==false&&[e.code,e.serial].some(v=>inspCodeKey(v)===code)&&inspEquipTypeOk(e,x.equipType));if(!q){const kind=inferPeriodicEquipmentKind(x.equipType),data={kind,name:x.equipType||EQ_K[kind].one,code:String(x.code||"").trim(),serial:String(x.code||"").trim(),place:x.project||"",active:true,insp:[],next:addMonths(x.date||today(),1),createdAt:Date.now()};const ref=await db.collection("equipment").add(data);q={...data,id:ref.id};S.equipment.push(q);created++}const result=await linkInspectionToPeriodicEquipment(x,x.id);if(result.linked)linked++}},`تم ربط ${linked} فحص وإنشاء ${created} أصل`);
     if(ok){setTimeout(()=>VIEWS.inspection.fill(),120);toast(`اكتمل الربط: ${linked} فحص · ${created} أصل جديد${noCode?` · تعذر ربط ${noCode} سجل بلا كود` : ""}`)}return ok?null:"تعذر إكمال ربط الفحوصات";
   },"ربط الفحوصات");
 }
@@ -2883,7 +2883,7 @@ VIEWS.equip={
     const searchQuery=normName(ui.eqQ||""),searchMatches=q=>!searchQuery||normName(searchKey(q)).includes(searchQuery),searchCount=L.filter(searchMatches).length;
     const due=allL.filter(eqDue).length,bad=allL.filter(q=>eqOk(q)===false).length,doneMonth=allL.filter(q=>(lastInsp(q)?.date||"").slice(0,7)===today().slice(0,7)).length;
     const prints={ext:`${canWrite?`<button class="btn primary" onclick="fxNew()">+ جولة حصر الطفايات</button>`:""}<button class="btn" onclick="printExtList()">حصر الطفايات (10-09)</button><button class="btn" onclick="printExtDailyAll()" title="كارت يومي لكل طفاية — شهر كامل">🗓️ كروت يومية</button>`,firebox:`<button class="btn" onclick="printFireboxCards()">كروت الصناديق (10-03)</button>`,emerg:`<button class="btn" onclick="printEmergList()">حصر أجهزة الطوارئ (10-01)</button>`,machine:`<button class="btn" onclick="printMachineList()">Machine Data (08-01)</button>`,tower:""}[k]||"";
-    const pendingEqReviews=eqPendingReviews();const reviewHTML=inspectionCanApprove()&&pendingEqReviews.length?`<section class="card eq-review-queue" style="margin:10px 0;border-inline-start:4px solid var(--warn)"><div class="eq-review-head"><div><h3 style="margin:0">⏳ فحوصات معدات محالة لك للاعتماد</h3><div class="muted" style="margin-top:4px">${pendingEqReviews.length} فحصًا ينتظر مراجعتك</div></div><button type="button" class="btn sm primary" onclick="wsFocus('revForms','equipment')">عرض الكل (${pendingEqReviews.length})</button></div><div class="list">${pendingEqReviews.slice(0,5).map(({q,h,index})=>`<div class="eq-review-item"><div class="grow"><div class="t">${esc(EQ_K[q.kind]?.one||"معدة")} · ${esc(q.serial||q.code||q.name||"بدون كود")}</div><div class="s">الفاحص: ${esc(h.by||"غير مسجل")} · ${fmtDate(h.date)}${q.place?" · "+esc(q.place):""}</div></div><button type="button" class="btn sm primary" onclick="eqReview('${q.id}',${index})">افتح للمراجعة</button></div>`).join("")}</div></section>`:"";
+    const pendingEqReviews=eqPendingReviews(),pendingFormInspections=inspPendingReviews().filter(x=>!pendingEqReviews.some(z=>z.h?.sourceInspectionId===x.id));const pendingTotal=pendingEqReviews.length+pendingFormInspections.length;const reviewHTML=inspectionCanApprove()&&pendingTotal?`<section class="card eq-review-queue" style="margin:10px 0;border-inline-start:4px solid var(--warn)"><div class="eq-review-head"><div><h3 style="margin:0">⏳ فحوصات معدات محالة لك للاعتماد</h3><div class="muted" style="margin-top:4px">${pendingTotal} فحصًا ينتظر مراجعتك</div></div><button type="button" class="btn sm primary" onclick="wsFocus('revForms','equipment')">عرض الكل (${pendingTotal})</button></div><div class="list">${pendingFormInspections.slice(0,5).map(x=>`<div class="eq-review-item"><div class="grow"><div class="t">${esc(x.equipType||"فحص معدة")} · ${esc(x.code||x.project||"بدون كود")}</div><div class="s">الفاحص: ${esc(x.inspector1||"غير مسجل")} · ${fmtDate(x.date)}</div></div><button type="button" class="btn sm primary" onclick="inspApprove('${x.id}')">افتح للمراجعة</button></div>`).join("")}${pendingEqReviews.slice(0,Math.max(0,5-pendingFormInspections.length)).map(({q,h,index})=>`<div class="eq-review-item"><div class="grow"><div class="t">${esc(EQ_K[q.kind]?.one||"معدة")} · ${esc(q.serial||q.code||q.name||"بدون كود")}</div><div class="s">الفاحص: ${esc(h.by||"غير مسجل")} · ${fmtDate(h.date)}${q.place?" · "+esc(q.place):""}</div></div><button type="button" class="btn sm primary" onclick="eqReview('${q.id}',${index})">افتح للمراجعة</button></div>`).join("")}</div></section>`:"";
     $("eqBody").innerHTML=reviewHTML+`
     <div class="grid g4" style="margin:12px 0"><button type="button" class="card tile eq-filter-tile" data-eq-filter="all" aria-pressed="${ui.eqFilter==="all"}" title="عرض كل ${K.ar}"><span class="lbl">العدد · الكل</span><b class="val">${allL.length}</b></button><button type="button" class="card tile eq-filter-tile ${due?"alert":""}" data-eq-filter="due" aria-pressed="${ui.eqFilter==="due"}" title="عرض المعدات التي تحتاج فحصًا"> <span class="lbl">${K.monthly?"محتاج فحص الشهر ده":"فحصها جه أو عدّى"}</span><b class="val">${due}</b></button><button type="button" class="card tile eq-filter-tile ${bad?"alert":""}" data-eq-filter="bad" aria-pressed="${ui.eqFilter==="bad"}" title="عرض المعدات غير الصالحة"><span class="lbl">غير صالح</span><b class="val">${bad}</b></button><button type="button" class="card tile eq-filter-tile" data-eq-filter="month" aria-pressed="${ui.eqFilter==="month"}" title="عرض ما تم فحصه هذا الشهر"><span class="lbl">اتفحص الشهر ده</span><b class="val">${doneMonth}</b></button></div>
     <div class="filters" style="flex-wrap:wrap">${["ext","firebox","emerg"].includes(k)?`<button class="btn primary" onclick="eqForm('${k}')">+ ${K.one}</button>`:""}<div class="grow"></div>${L.length?prints:""}</div>
@@ -8587,7 +8587,7 @@ window.inspPick=function(t){
 };
 
 function inspReviewProfiles(){return inspectionApproverProfiles()}
-function inspPendingReviews(){return inspectionCanApprove()?(S.inspections||[]).filter(x=>x.reviewRequired&&x.review?.status!=="approved"&&x.reviewTo===ME.id).sort((a,b)=>(b.date||"").localeCompare(a.date||"")):[]}
+function inspPendingReviews(){return inspectionCanApprove()?(S.inspections||[]).filter(x=>x.reviewRequired&&x.review?.status!=="approved"&&! ["returned","rejected","cancelled","canceled"].includes(String(x.review?.status||"").toLowerCase())&&x.reviewTo===ME.id&&x.inspectorUid!==ME.id).sort((a,b)=>(b.date||"").localeCompare(a.date||"")):[]}
 async function inspApprove(id){
   const x=S.inspections?.find(r=>r.id===id);if(!x||!x.reviewRequired||x.review?.status==="approved"||x.reviewTo!==ME.id||x.inspectorUid===ME.id){toast("الفحص غير محال لك أو لا يمكنك اعتماد فحصك بنفسك");return}
   if(!inspectionCanApprove()){toast("حسابك غير مفوض لاعتماد الفحوصات");return}
@@ -10669,7 +10669,7 @@ function pgBarMount(){
 /* ===== وصلات مباشرة: كل تنبيه يفتح بالظبط البنود اللي اتعدّت، مش الصفحة كلها ===== */
 function wsFocusClose(){const r=$("overlayRoot");if(r)r.innerHTML=""}
 
-/* مركز الاعتمادات الذكي V15.1.1 — توحيد مصدر فحوصات المعدات + حذف أدمن + اعتماد محدد بمراجعة صريحة */
+/* مركز الاعتمادات الذكي V15.1.2 — توحيد مصدر فحوصات المعدات + حذف أدمن + اعتماد محدد بمراجعة صريحة */
 let _wsApprovalMode="pending",_wsApprovalQuery="",_wsApprovalCategory="all",_wsApprovalTypeFilter="all",_wsApprovalLimit=8;
 let _wsApprovalSelected=new Set();
 function wsEqReviewPendingForMe(q,h){
@@ -10680,11 +10680,11 @@ function wsEqReviewPendingForMe(q,h){
   if(h.inspectorUid===ME.id||(h.by_id&&myEmpId()===h.by_id))return false;
   return true;
 }
-function wsApprovalIsDone(r){return r?._approvalKind==="equipment"?r.review?.status==="approved":recApproved(r)}
+function wsApprovalIsDone(r){return ["equipment","inspection"].includes(r?._approvalKind)?r.review?.status==="approved":recApproved(r)}
 function wsApprovalIsPending(r){return !wsApprovalIsDone(r)}
 function wsApprovalName(r){const a=r?.review||r?.approved||{};return a.name||profName(profOf(a.by))||empName(profOf(a.by)?.emp_id)||"اسم المعتمد غير مسجل"}
 function wsApprovalTypeKey(r){
-  if(r?._approvalKind==="equipment")return "equipment";
+  if(["equipment","inspection"].includes(r?._approvalKind))return "equipment";
   const title=String(FORMS2?.[r.form]?.title||"");
   const raw=String(r?.form||"");
   if(/حادث|إصابة|incident|accident/i.test(title+" "+raw))return "incidents";
@@ -10698,9 +10698,17 @@ function wsApprovalType(r){return ({equipment:"فحوصات المعدات",inci
 function wsApprovalTypeOptions(){return [["all","كل أنواع السجلات"],["incidents","تقارير الحوادث"],["inspection","التفتيش والفحص"],["training","التوعية والتدريب"],["observations","الملاحظات والمخالفات"],["permits","التصاريح"],["equipment","فحوصات المعدات"],["other","سجلات ونماذج أخرى"]]}
 function wsApprovalItems(){
   const records=(S.records||[]).filter(r=>canReview(r)&&(needsReview(r)||r.review||r.approved)).map(r=>({...r,_approvalKind:"record"}));
-  const equipment=[];
+  const equipment=[],linkedInspectionIds=new Set();
+  /* نماذج فحص الشركة مصدر مستقل عن سجل المعدة الدوري؛ تظهر هنا حتى لو لم تُربط بعد بالمعدة */
+  if(inspectionCanApprove())for(const x of S.inspections||[]){
+    const status=String(x.review?.status||"pending").toLowerCase();
+    const pending=!!x.reviewRequired&&status!=="approved"&&! ["returned","rejected","cancelled","canceled"].includes(status)&&x.reviewTo===ME.id&&x.inspectorUid!==ME.id;
+    const approvedForMe=!!x.reviewRequired&&status==="approved"&&(x.review?.by===ME.id||x.reviewTo===ME.id);
+    if(pending||approvedForMe){equipment.push({_approvalKind:"inspection",...x,id:x.id,review:x.review||null,date:x.date,createdAt:x.createdAt||Date.parse(x.date||"")||0});linkedInspectionIds.add(String(x.id));}
+  }
   if(inspectionCanApprove())for(const q of S.equipment||[])for(let index=0;index<(q.insp||[]).length;index++){
     const h=q.insp[index];
+    if(h.sourceInspectionId&&linkedInspectionIds.has(String(h.sourceInspectionId)))continue;
     const pending=wsEqReviewPendingForMe(q,h);
     const approvedForMe=h?.reviewRequired&&h?.review?.status==="approved"&&(h.review.by===ME.id||h.reviewTo===ME.id);
     if(pending||approvedForMe)equipment.push({_approvalKind:"equipment",q,h,index,id:`${q.id}:${index}`,date:h.date,createdAt:Date.parse(h.date||"")||0,review:h.review||null});
@@ -10708,22 +10716,22 @@ function wsApprovalItems(){
   return [...records,...equipment].sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||Number(b.createdAt||0)-Number(a.createdAt||0));
 }
 function wsApprovalRow(r){
-  const equipment=r._approvalKind==="equipment",done=wsApprovalIsDone(r),admin=myAccess()?.role==="admin";
-  const title=equipment?`${EQ_K[r.q?.kind]?.one||"معدة"} · ${r.q?.serial||r.q?.code||r.q?.name||"بدون كود"}`:(FORMS2?.[r.form]?.title||r.form||"نموذج");
-  const detail=equipment?[`الفاحص: ${r.h?.by||"غير مسجل"}`,fmtDate(r.h?.date),r.q?.place].filter(Boolean).join(" · "):[fmtDate(r.date),r.createdBy?(profName(profOf(r.createdBy))||"") : "",r.f?.desc||r.f?.place||""].filter(Boolean).join(" · ");
-  const state=done?`<span class="pill p-appr">تم اعتماده بواسطة: ${esc(equipment?(r.review?.name||wsApprovalName(r)):wsApprovalName(r))}</span>`:`<span class="pill p-open">بانتظار مراجعتك</span>`;
+  const equipment=r._approvalKind==="equipment",inspection=r._approvalKind==="inspection",done=wsApprovalIsDone(r),admin=myAccess()?.role==="admin";
+  const title=equipment?`${EQ_K[r.q?.kind]?.one||"معدة"} · ${r.q?.serial||r.q?.code||r.q?.name||"بدون كود"}`:inspection?`${r.equipType||"فحص معدة"} · ${r.code||"بدون كود"}`:(FORMS2?.[r.form]?.title||r.form||"نموذج");
+  const detail=equipment?[`الفاحص: ${r.h?.by||"غير مسجل"}`,fmtDate(r.h?.date),r.q?.place].filter(Boolean).join(" · "):inspection?[`الفاحص: ${r.inspector1||"غير مسجل"}`,fmtDate(r.date),r.project].filter(Boolean).join(" · "):[fmtDate(r.date),r.createdBy?(profName(profOf(r.createdBy))||"") : "",r.f?.desc||r.f?.place||""].filter(Boolean).join(" · ");
+  const state=done?`<span class="pill p-appr">تم اعتماده بواسطة: ${esc(wsApprovalName(r))}</span>`:`<span class="pill p-open">بانتظار مراجعتك</span>`;
   const idAttr=String(r.id||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;");
-  const select=!done&&!equipment?`<label class="ws-approval-check" title="تحديد السجل للاعتماد بعد مراجعته"><input class="ws-approval-select" type="checkbox" data-ws-approval-id="${idAttr}" ${_wsApprovalSelected.has(String(r.id))?"checked":""} onchange="wsApprovalSelectionToggle('${String(r.id).replace(/'/g,"\\'")}',this.checked)"><span>تحديد</span></label>`:"";
-  const action=done?(equipment?`<button type="button" class="btn sm ghost" onclick="eqLastCard('${r.q.id}','${r.q.kind}')">عرض الفحص</button>`:`<button type="button" class="btn sm ghost" onclick="printRecord('${String(r.id).replace(/'/g,"&#39;")}')">عرض السجل</button>`):(equipment?`<button type="button" class="btn sm primary" onclick="eqReview('${r.q.id}',${r.index})">افتح للمراجعة</button>`:`<button type="button" class="btn sm primary" onclick="printRecord('${String(r.id).replace(/'/g,"&#39;")}')">افتح للمراجعة</button>`);
-  const del=admin?`<button type="button" class="btn sm danger ghost" onclick="wsApprovalDelete('${equipment?"equipment":"record"}','${equipment?String(r.q.id).replace(/'/g,"\\'"):String(r.id).replace(/'/g,"\\'")}',${equipment?r.index:0})" title="مسح نهائي بواسطة الأدمن">🗑 مسح نهائي</button>`:"";
+  const select=!done&&!equipment&&!inspection?`<label class="ws-approval-check" title="تحديد السجل للاعتماد بعد مراجعته"><input class="ws-approval-select" type="checkbox" data-ws-approval-id="${idAttr}" ${_wsApprovalSelected.has(String(r.id))?"checked":""} onchange="wsApprovalSelectionToggle('${String(r.id).replace(/'/g,"\\'")}',this.checked)"><span>تحديد</span></label>`:"";
+  const action=done?(equipment?`<button type="button" class="btn sm ghost" onclick="eqLastCard('${r.q.id}','${r.q.kind}')">عرض الفحص</button>`:inspection?`<button type="button" class="btn sm ghost" onclick="inspView('${String(r.id).replace(/'/g,"\\'")}')">عرض الفحص</button>`:`<button type="button" class="btn sm ghost" onclick="printRecord('${String(r.id).replace(/'/g,"&#39;")}')">عرض السجل</button>`):(equipment?`<button type="button" class="btn sm primary" onclick="eqReview('${r.q.id}',${r.index})">افتح للمراجعة</button>`:inspection?`<button type="button" class="btn sm primary" onclick="inspApprove('${String(r.id).replace(/'/g,"\\'")}')">افتح للمراجعة</button>`:`<button type="button" class="btn sm primary" onclick="printRecord('${String(r.id).replace(/'/g,"&#39;")}')">افتح للمراجعة</button>`);
+  const del=admin&&equipment?`<button type="button" class="btn sm danger ghost" onclick="wsApprovalDelete('equipment','${String(r.q.id).replace(/'/g,"\\'")}',${r.index})" title="مسح نهائي بواسطة الأدمن">🗑 مسح نهائي</button>`:admin&&!inspection?`<button type="button" class="btn sm danger ghost" onclick="wsApprovalDelete('record','${String(r.id).replace(/'/g,"\\'")}',0)" title="مسح نهائي بواسطة الأدمن">🗑 مسح نهائي</button>`:"";
   return `<article class="ws-approval-item">${select}<div class="ws-approval-main"><div class="ws-approval-title">${esc(title)}</div><div class="ws-approval-meta">${esc(detail)}</div><div class="ws-approval-tags"><span class="ws-approval-type">${esc(wsApprovalType(r))}</span>${state}</div></div><div class="ws-approval-action">${action}${del}</div></article>`;
 }
 function wsApprovalRender(){
   const all=wsApprovalItems(),pending=all.filter(wsApprovalIsPending),done=all.filter(wsApprovalIsDone);
   const mode=_wsApprovalMode,q=normName(_wsApprovalQuery||""),statusBase=mode==="all"?all:mode==="approved"?done:pending;
-  const base=_wsApprovalCategory==="all"?statusBase:statusBase.filter(r=>_wsApprovalCategory==="equipment"?r._approvalKind==="equipment":r._approvalKind!=="equipment");
+  const base=_wsApprovalCategory==="all"?statusBase:statusBase.filter(r=>_wsApprovalCategory==="equipment"?["equipment","inspection"].includes(r._approvalKind):r._approvalKind==="record");
   const typed=_wsApprovalTypeFilter==="all"?base:base.filter(r=>wsApprovalTypeKey(r)===_wsApprovalTypeFilter);
-  const shown=typed.filter(r=>!q||normName([r._approvalKind==="equipment"?`${EQ_K[r.q?.kind]?.one||"معدة"} ${r.q?.serial||r.q?.code||r.q?.name||""}`:FORMS2?.[r.form]?.title,r.form,r.date,r._approvalKind==="equipment"?r.h?.by:profName(profOf(r.createdBy)),r.f?.desc,r.f?.place,wsApprovalName(r),wsApprovalType(r)].join(" ")).includes(q));
+  const shown=typed.filter(r=>!q||normName([r._approvalKind==="equipment"?`${EQ_K[r.q?.kind]?.one||"معدة"} ${r.q?.serial||r.q?.code||r.q?.name||""}`:r._approvalKind==="inspection"?`${r.equipType||"فحص معدة"} ${r.code||""}`:FORMS2?.[r.form]?.title,r.form,r.date,r._approvalKind==="equipment"?r.h?.by:r._approvalKind==="inspection"?r.inspector1:profName(profOf(r.createdBy)),r.f?.desc,r.f?.place,wsApprovalName(r),wsApprovalType(r)].join(" ")).includes(q));
   const rows=$("wsApprovalRows");
   if(rows){
     const visible=shown.slice(0,_wsApprovalLimit),remaining=Math.max(0,shown.length-visible.length);
@@ -14176,7 +14184,7 @@ nav.tabs button,nav.tabs summary{font-size:var(--fs-sm);padding:10px 12px}
 @keyframes dotPulse{0%{box-shadow:0 0 0 0 rgba(34,160,107,.55)}80%,100%{box-shadow:0 0 0 7px rgba(34,160,107,0)}}
 @media (prefers-reduced-motion:reduce){#bellBtn:has(span) .ic,#bellBtn span,.dot.on{animation:none}.ic{transition:none}}
 
-/* V15.1.1 — البقاء في نفس قائمة الاعتمادات بعد المسح والتحديث */
+/* V15.1.2 — البقاء في نفس قائمة الاعتمادات بعد المسح والتحديث */
 .ws-approval-bulkbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 10px;border:1px solid var(--line);border-radius:12px;background:var(--sunk)}
 .ws-approval-bulkbar .btn:disabled{opacity:.45;cursor:not-allowed}
 .ws-approval-item{display:flex;align-items:center;gap:12px;min-width:0}

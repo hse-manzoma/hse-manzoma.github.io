@@ -1,20 +1,14 @@
-HSE Swary V15.0.0 — Approval Center UI Fix
+HSE Swary V15.1.2
 
-Included files:
-- index.html: approval center layout and pagination update
-- sw.js: service-worker cache version bump to hse-v363
+الملفات:
+- index.html: استبدل الملف الموجود في جذر المستودع.
+- sw.js: استبدل Service Worker الموجود في جذر المستودع.
 
-Deployment:
-1. Back up the current index.html and sw.js.
-2. Replace both files in the repository root with these files.
-3. Commit and push to the branch used by GitHub Pages.
-4. After deployment, hard-refresh the site. If the old view persists, close the installed PWA and reopen it after the service worker activates.
+التعديلات:
+1) ضم نماذج فحص المعدات المستقلة (S.inspections) إلى تصنيف فحوصات المعدات في مركز الاعتمادات، مع استبعاد الفاحص من اعتماد فحصه.
+2) عرض هذه الفحوصات أيضًا داخل صفحة المعدات، وربط زر المراجعة بدالة اعتماد نموذج الفحص الصحيحة.
+3) منع تكرار الفحص نفسه في المركز إذا كان مربوطًا بسجل المعدة الدوري.
+4) جعل تجميع الفحوصات اليومية يراعي نوع المعدة والمشروع والملكية مع الكود والتاريخ؛ لمنع دمج فحص ونش مع فحص معدة أخرى تشترك معه في الكود.
+5) جعل مزامنة الفحوصات الدورية تطابق المعدة النشطة ونوعها، وليس الكود وحده.
 
-Changes:
-- Wider approval-center panel on desktop and full-width layout on mobile.
-- Approval cards use a responsive grid so titles and details have usable width.
-- Arabic words wrap at word boundaries instead of breaking into narrow vertical fragments.
-- Approval list initially shows 8 records and adds a clear “عرض المزيد من الاعتمادات” button for the remaining filtered records.
-- Search and filter changes reset the visible batch to 8.
-
-Note: This is a front-end presentation and pagination update. It does not change database records, approval permissions, or notification delivery rules.
+مهم: لم يتم الاتصال بقاعدة البيانات الحية أو اختبار بيانات الموقع الفعلية. خذ نسخة احتياطية قبل النشر، واختبر بحساب فاحص وحساب معتمد.
