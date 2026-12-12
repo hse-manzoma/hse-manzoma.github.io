@@ -2480,7 +2480,7 @@ function hseFinal(){const a=myAccess();return !!a&&(can("ptw.final")||tabLevel("
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="15.1.0";
+const APP_VER="15.1.1";
 const APP_BUILD="2026-12-12";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -5118,11 +5118,11 @@ function actionDel(id){
   if(d&&d.derived){
     confirmSheet("استبعاد البند من قائمة الإجراءات",
       (a.title?"«"+a.title+"» ":"")+"بند متولّد من سجل أصلي (مخالفة / ملاحظة / حادث / فحص معدة)، فمش بيتمسح من هنا — هيتشال من القايمة بس.\n\nلو عايز تشيله خالص امسح السجل الأصلي من «السجلات والتقارير». تقدر ترجّعه من فلتر «الكل».",
-      ()=>write(()=>db.doc("actions/"+id).set({...(S.actions||[]).find(x=>x.id===id)||{},dismissed:true,dismissedAt:Date.now(),dismissedBy:ME.id||"",updatedAt:Date.now()}),"اتشال من القايمة"),
+      async()=>{const ok=await write(()=>db.doc("actions/"+id).set({...(S.actions||[]).find(x=>x.id===id)||{},dismissed:true,dismissedAt:Date.now(),dismissedBy:ME.id||"",updatedAt:Date.now()}),"اتشال من القايمة");if(ok)refresh();},
       "شيله من القايمة");
     return;
   }
-  confirmSheet("مسح الإجراء التصحيحي",(a.title?"«"+a.title+"» ":"")+"هيتمسح نهائياً.",()=>write(()=>remove("actions",id),"اتمسح"))}
+  confirmSheet("مسح الإجراء التصحيحي",(a.title?"«"+a.title+"» ":"")+"هيتمسح نهائياً.",async()=>{const ok=await write(()=>remove("actions",id),"اتمسح");if(ok)refresh();})}
 function actionUndismiss(id){
   const cur=(S.actions||[]).find(x=>x.id===id)||{};const {id:_,...rest}=cur;
   write(()=>db.doc("actions/"+id).set({...rest,dismissed:false,updatedAt:Date.now()}),"رجع للقايمة");
@@ -5133,7 +5133,17 @@ function ctrDel(id){const c=(S.contractors||[]).find(x=>x.id===id)||{};
   confirmSheet("مسح المقاول "+(c.name||""),"المقاول هيتمسح من المنظومة. عماله وسجلاتهم هيفضلوا زي ما هم.",()=>write(()=>{ui.ctrSel="";return remove("contractors",id)},"اتمسح"))}
 function taskDel(id){const t=(S.tasks||[]).find(x=>x.id===id)||{};
   confirmSheet("مسح المهمة",(t.title?"«"+t.title+"» ":"")+"هتتمسح نهائياً، ومش هتتحسب على اللي اتكلّف بيها.",()=>write(()=>remove("tasks",id),"اتمسحت"))}
-function recordDel(id){confirmSheet("مسح السجل","السجل هيتمسح نهائياً.",async()=>{const ok=await write(()=>remove("records",id),"اتمسح");if(ok)refresh();return ok})}
+function recordDel(id){
+  const returnTab=tab;
+  confirmSheet("مسح السجل","السجل هيتمسح نهائياً.",async()=>{
+    const ok=await write(()=>remove("records",id),"اتمسح");
+    if(ok){
+      /* حدّث نفس الصفحة/القائمة الحالية؛ لا تغيّر التبويب إلى الرئيسية. */
+      if(returnTab&&tab!==returnTab)tab=returnTab;
+      refresh();
+    }
+  });
+}
 
 /* ===================== v2 extensions ===================== */
 COLS.reports="reports";COLS.office="office";COLS.matreq="matreq";
@@ -10659,7 +10669,7 @@ function pgBarMount(){
 /* ===== وصلات مباشرة: كل تنبيه يفتح بالظبط البنود اللي اتعدّت، مش الصفحة كلها ===== */
 function wsFocusClose(){const r=$("overlayRoot");if(r)r.innerHTML=""}
 
-/* مركز الاعتمادات الذكي V15.1.0 — توحيد مصدر فحوصات المعدات + حذف أدمن + اعتماد محدد بمراجعة صريحة */
+/* مركز الاعتمادات الذكي V15.1.1 — توحيد مصدر فحوصات المعدات + حذف أدمن + اعتماد محدد بمراجعة صريحة */
 let _wsApprovalMode="pending",_wsApprovalQuery="",_wsApprovalCategory="all",_wsApprovalTypeFilter="all",_wsApprovalLimit=8;
 let _wsApprovalSelected=new Set();
 function wsEqReviewPendingForMe(q,h){
@@ -10762,14 +10772,23 @@ function wsApprovalDelete(kind,id,index){
   if(kind==="record"){
     const r=(S.records||[]).find(x=>x.id===id);if(!r)return;
     confirmSheet("مسح السجل نهائيًا",`سيتم حذف «${FORMS2?.[r.form]?.title||r.form||"السجل"}» بتاريخ ${fmtDate(r.date)} من قاعدة البيانات نهائيًا. لن يمكن استعادته من داخل المنظومة.`,async()=>{
-      const ok=await write(()=>remove("records",id),"تم حذف السجل نهائيًا");if(ok){_wsApprovalSelected.delete(String(id));refresh();setTimeout(()=>{if($("wsApprovalRows"))wsApprovalRender()},250)}
+      const ok=await write(()=>remove("records",id),"تم حذف السجل نهائيًا");if(ok){
+        _wsApprovalSelected.delete(String(id));
+        refresh();
+        /* confirmSheet يستبدل نافذة مركز الاعتمادات؛ نعيد فتح نفس المركز بعد إغلاق التأكيد بدل الرجوع للرئيسية. */
+        setTimeout(()=>{wsFocus("revForms").catch(e=>console.error(e))},450);
+      }
     },"مسح نهائي");return;
   }
   const q=(S.equipment||[]).find(x=>x.id===id),h=q?.insp?.[index];if(!q||!h)return;
   confirmSheet("مسح فحص المعدة نهائيًا",`سيتم حذف هذا الفحص فقط من سجل المعدة «${q.serial||q.code||q.name||"بدون كود"}» وإزالته من قائمة الاعتمادات. لن تُحذف المعدة نفسها. لا يمكن التراجع عن المسح.`,async()=>{
     const fresh=(S.equipment||[]).find(x=>x.id===id),list=[...(fresh?.insp||[])];if(!fresh||!list[index]){toast("الفحص اتغير؛ حدّث القائمة");return}
     list.splice(index,1);const ok=await write(()=>upsert("equipment",id,{insp:list}),"تم حذف الفحص من سجل المعدة نهائيًا");
-    if(ok){refresh();setTimeout(()=>{if($("wsApprovalRows"))wsApprovalRender()},250)}
+    if(ok){
+      refresh();
+      /* احتفظ بالمستخدم داخل مركز الاعتمادات بعد حذف فحص المعدة. */
+      setTimeout(()=>{wsFocus("revForms").catch(e=>console.error(e))},450);
+    }
   },"مسح نهائي");
 }
 function wsApprovalMore(){_wsApprovalLimit+=8;wsApprovalRender()}
@@ -14157,7 +14176,7 @@ nav.tabs button,nav.tabs summary{font-size:var(--fs-sm);padding:10px 12px}
 @keyframes dotPulse{0%{box-shadow:0 0 0 0 rgba(34,160,107,.55)}80%,100%{box-shadow:0 0 0 7px rgba(34,160,107,0)}}
 @media (prefers-reduced-motion:reduce){#bellBtn:has(span) .ic,#bellBtn span,.dot.on{animation:none}.ic{transition:none}}
 
-/* V15.1.0 — أدوات تحديد واعتماد آمنة + أزرار حذف الأدمن */
+/* V15.1.1 — البقاء في نفس قائمة الاعتمادات بعد المسح والتحديث */
 .ws-approval-bulkbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 10px;border:1px solid var(--line);border-radius:12px;background:var(--sunk)}
 .ws-approval-bulkbar .btn:disabled{opacity:.45;cursor:not-allowed}
 .ws-approval-item{display:flex;align-items:center;gap:12px;min-width:0}
