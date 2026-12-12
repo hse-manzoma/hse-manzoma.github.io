@@ -8424,7 +8424,7 @@ VIEWS.inspection={
     <div id="inspBody"></div>`,
   fill(){
     const nb=$("inspNewBtn");if(nb)nb.onclick=()=>inspNew();
-    const pending=inspPendingReviews();const reviewHTML=pending.length?`<section class="card" style="margin:10px 0;border-inline-start:4px solid var(--warn)"><h3 style="margin-top:0">⏳ فحوصات محالة لك للاعتماد (${pending.length})</h3><div class="list">${pending.slice(0,8).map(x=>`<div class="li"><div class="grow"><div class="t">${esc(x.equipType||"فحص معدة")} · ${esc(x.project||x.code||"")}</div><div class="s">الفاحص: ${esc(x.inspector1||"—")} · ${fmtDate(x.date)}</div></div><button type="button" class="btn sm" onclick="inspView('${x.id}')">👁 عرض</button><button type="button" class="btn sm primary" onclick="inspApprove('${x.id}')">مراجعة واعتماد</button></div>`).join("")}</div></section>`:"";
+    const pending=inspPendingReviews();const reviewHTML=pending.length?`<section class="card" style="margin:10px 0;border-inline-start:4px solid var(--warn)"><h3 style="margin-top:0">⏳ فحوصات محالة لك للاعتماد (${pending.length})</h3><div class="list">${pending.slice(0,8).map(x=>`<div class="li"><div class="grow"><div class="t">${esc(x.equipType||"فحص معدة")} · ${esc(x.project||x.code||"")}</div><div class="s">الفاحص: ${esc(x.inspector1||"—")} · ${fmtDate(x.date)}</div></div><button type="button" class="btn sm primary" onclick="inspPrint('${x.id}')">👁 افتح نموذج الشركة واعتمد</button></div>`).join("")}</div></section>`:"";
     const groups=inspectionDailyGroups(S.inspections||[]).sort((a,b)=>(b.record.date||"").localeCompare(a.record.date||""));
     const q=normName(ui.inspQ||"");
     const matches=g=>!q||normName([g.record.equipType,g.record.project,g.record.code,g.record.inspector1,g.record.reviewToName,g.record.inspector2,g.record.status].join(" ")).includes(q);
@@ -8485,10 +8485,9 @@ function inspRow(x,copies=[x],compact=false){
     <div class="row-actions">
       ${!compact&&copies.length>1?`<button class="btn ghost sm" onclick="inspDuplicateCopies('${encodeURIComponent(JSON.stringify(copies.map(y=>y.id)))}')">عرض النسخ</button>`:""}
       ${!x.code&&inspCanSetCode(x)?`<button class="btn sm primary" onclick="inspCodeSheet('${x.id}')" title="النموذج ده مفيهوش كود معدة">🔑 حط الكود</button>`:""}
-      <button class="btn sm" onclick="inspView('${x.id}')">👁 عرض</button>
-      <button class="btn sm" onclick="inspPrint('${x.id}')" title="طباعة على نموذج الشركة">🖨️</button>
+      <button class="btn sm primary" onclick="inspPrint('${x.id}')">👁 نموذج الشركة</button>
       ${!compact?(linked?`<span class="pill p-appr" title="مرتبط بجدول الفحص الدوري">✓ ضمن الفحص الدوري</span>`:`<button class="btn sm" onclick="addInspectionEquipment('${x.id}')">＋ أضف للفحص الدوري</button>`):""}
-      ${x.reviewRequired&&x.reviewTo===ME.id&&x.review?.status!=="approved"&&inspectionCanApprove()?`<button class="btn sm primary" onclick="inspApprove('${x.id}')">اعتمد</button>`:""}
+      ${x.reviewRequired&&x.reviewTo===ME.id&&x.review?.status!=="approved"&&inspectionCanApprove()?`<span class="pill p-appr">مطلوب اعتمادك من نموذج الشركة</span>`:""}
       ${canWrite?`<button class="btn sm" onclick="inspEdit('${x.id}')">✏️ تعديل</button>`:""}
       ${canDelete?`<button class="btn ghost sm danger" onclick="inspDel('${x.id}')">مسح</button>`:""}
     </div>
@@ -9209,6 +9208,22 @@ async function inspAttachmentPages(x){
   return out;
 }
 
+async function inspApproveFromViewer(id){
+  const x=S.inspections?.find(r=>r.id===id);
+  if(!x||!x.reviewRequired||x.review?.status==="approved"||x.reviewTo!==ME.id||x.inspectorUid===ME.id){toast("الفحص غير محال لك أو لا يمكنك اعتماد فحصك بنفسك");return}
+  if(!inspectionCanApprove()){toast("حسابك غير مفوض لاعتماد الفحوصات");return}
+  const signature=await mySig();if(!signature){toast("احفظ توقيعك من ملفك الشخصي قبل اعتماد الفحص");return}
+  if(!confirm("هل تريد اعتماد هذا الفحص بتوقيعك على نموذج الشركة؟"))return;
+  const current=S.inspections?.find(r=>r.id===id);
+  if(!current||current.review?.status==="approved"||current.reviewTo!==ME.id){toast("الفحص اتغير أو اعتُمد بالفعل");return}
+  const approved={status:"approved",by:ME.id,name:myEmpName(),at:Date.now(),signature};
+  const approver=profOf(ME.id),patch={review:approved,inspector2Id:approver?.emp_id||"",inspector2:myEmpName(),sig2:signature};
+  const ok=await write(()=>upsert("inspections",id,patch),"اتعمد الفحص بتوقيعك");if(!ok)return;
+  await linkInspectionToPeriodicEquipment({...current,...patch},id);
+  if(current.createdBy)await notifyUsers([current.createdBy],"✅ فحص المعدة اتعمد",`${myEmpName()} اعتمد فحص ${current.equipType||"المعدة"} بتوقيعه.`,`?go=inspection&id=${encodeURIComponent(id)}`);
+  pvClose();toast("تم اعتماد الفحص على نموذج الشركة ✔");
+}
+
 async function inspPrint(id){
   const x=S.inspections?.find(r=>r.id===id);
   if(!x){toast("الفحص مش موجود");return}
@@ -9216,8 +9231,8 @@ async function inspPrint(id){
   /* 8.9.240: العنوان كان "فحص <المعدة>" من غير تاريخ، فنموذج قديم كان بيتفتح من غير ما حد ياخد باله */
   const canApproveNow=!!(x.reviewRequired&&x.review?.status!=="approved"&&x.reviewTo===ME.id&&x.inspectorUid!==ME.id&&inspectionCanApprove());
   const extra=canApproveNow?`<button class="btn primary" id="pvApproveInspection">✓ اعتمد الفحص</button>`:"";
-  const V=openViewer("فحص "+(x.equipType||"")+(x.date?" · "+fmtDate(x.date):""),{filename:`${code} ${x.equipType||""} ${x.date||""}.pdf`,extra});
-  if(canApproveNow){const ab=V.root.querySelector("#pvApproveInspection");if(ab)ab.onclick=()=>inspApprove(id)}
+  const V=openViewer("نموذج الشركة — "+(x.equipType||"")+(x.date?" · "+fmtDate(x.date):""),{filename:`${code} ${x.equipType||""} ${x.date||""}.pdf`,extra});
+  if(canApproveNow){const ab=V.root.querySelector("#pvApproveInspection");if(ab)ab.onclick=()=>inspApproveFromViewer(id)}
   try{
     let pages=await inspOriginalPages(x);   /* النموذج الأصلي للشركة */
     if(!pages||!pages.length)pages=await htmlCanvases(inspPrintHTML(x)); /* نموذج بديل للمعدات اللي مالهاش أصل */

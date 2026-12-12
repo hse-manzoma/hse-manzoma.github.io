@@ -1,4 +1,4 @@
-HSE Swary V15.1.4
+HSE Swary V15.1.5
 
 GitHub Pages deployment:
 1) Back up the existing index.html and sw.js.
