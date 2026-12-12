@@ -1,15 +1,16 @@
-HSE Swary V15.1.5
+HSE Swary V15.1.6
 
-GitHub Pages deployment:
-1) Back up the existing index.html and sw.js.
-2) Replace the repository-root index.html with this package's index.html.
-3) Replace the repository-root sw.js with this package's sw.js.
-4) Commit and wait for GitHub Pages deployment.
-5) Reopen the app and hard refresh (Ctrl+Shift+R).
+التحديث:
+- فتح نموذج الشركة مباشرة من قائمة الاعتمادات.
+- زر اعتماد الفحص والتوقيع داخل شريط نموذج الشركة.
+- بعد نجاح الاعتماد، يتم تحديث النموذج لإظهار توقيع المعتمد مع إبقاء نفس النموذج مفتوحاً.
+- لا يتم إغلاق عارض النموذج بعد الاعتماد.
+- تم رفع رقم إصدار التطبيق إلى 15.1.6 وتحديث كاش Service Worker لإجبار المتصفح على تحميل النسخة الجديدة.
 
-Only these two files are replaced. Keep supa.js, forms, JSON files, icons, manifest, and other project assets.
+طريقة النشر:
+1) احتفظ بنسخة احتياطية من الملفات الحالية.
+2) استبدل index.html و sw.js في جذر المستودع بهذين الملفين.
+3) ارفع التعديلات إلى GitHub وانتظر اكتمال GitHub Pages.
+4) افتح المنظومة ثم حدّثها تحديثاً قسرياً Ctrl+Shift+R أو أغلق التطبيق وافتحه.
 
-Changes:
-- Inspection company-form viewer now has a top action button "اعتمد الفحص" when the current user is the authorized approver.
-- Opening an equipment inspection linked to a company inspection record opens the company form viewer directly instead of the separate summary approval list.
-- Quick inspection preview also shows the top approval action when the user is authorized.
+ملاحظة: تم فحص صياغة JavaScript. يلزم اختبار الاعتماد الفعلي على قاعدة بيانات المشروع بحساب معتمد، لأن نجاح الكتابة يعتمد على صلاحيات Supabase/RLS والاتصال.
