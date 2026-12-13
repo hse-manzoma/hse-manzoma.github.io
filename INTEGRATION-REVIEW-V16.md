@@ -54,3 +54,26 @@ The current repository contains additional root-level and nested content not pre
 6. Merge only after the staging tests pass.
 
 No production files were replaced by this review.
+
+
+## Follow-up analysis and isolated fix
+
+The candidate V16 service worker and current main service worker share the same core network-first strategy and the same 8.9.227 incomplete-HTML cache guard. The candidate's cache identifier was not adopted because its cache cleanup would otherwise remove the current site's cache during activation without any need to replace the application shell.
+
+Verified omission in the current service worker:
+- The application code references forms2.json, but the current service worker shell did not precache it.
+- The current service worker's special cached-image route did not include the forms/ inspection-image directory.
+
+Fix applied on this review branch only:
+- Cache version advanced from hse-v374 to hse-v375.
+- Added forms2.json to the install shell cache.
+- Added forms/<filename>.jpg and forms/<filename>.png to the form/image cache-first-with-background-refresh route.
+
+Not changed:
+- index.html was not replaced.
+- supa.js and form JSON data were not modified.
+- Supabase database, RLS, Edge Functions, and live main branch were not modified.
+
+Validation status:
+- The committed service worker content was fetched back from GitHub and manually inspected; all three intended edits are present.
+- Full browser/PWA offline testing and live Supabase workflow testing remain outstanding.
