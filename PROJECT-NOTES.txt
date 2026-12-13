@@ -1,0 +1,16 @@
+HSE Swary — Clean Project Package
+
+This package is organized from the extracted project supplied by the user.
+Canonical app entry point: index.html
+Service worker: sw.js
+Supabase adapter: supa.js
+
+Cleanup performed:
+- Removed .git repository metadata (credentials/history are not part of a deployment package).
+- Removed the _archive folder, nested release ZIP, and clearly named duplicate/older root snapshots.
+- Preserved current app files, forms, form specifications, images, SQL files, documentation, and supporting assets.
+
+Important:
+- This is a clean deployment/source package, not a functional rewrite.
+- No Supabase credentials, RLS policies, database contents, or remote configuration were invented or changed.
+- Review Supabase configuration and test login, approvals, inspections, uploads, and notifications in a staging environment before replacing the live site.
