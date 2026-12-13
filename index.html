@@ -10799,8 +10799,17 @@ function wsEqReviewPendingForMe(q,h){
   if(h.inspectorUid===ME.id||(h.by_id&&myEmpId()===h.by_id))return false;
   return true;
 }
-function wsApprovalIsDone(r){return ["equipment","inspection"].includes(r?._approvalKind)?r.review?.status==="approved":recApproved(r)}
-function wsApprovalIsPending(r){return !wsApprovalIsDone(r)}
+function wsApprovalIsDone(r){return ["equipment","inspection"].includes(r?._approvalKind)?String(r.review?.status||"").toLowerCase()==="approved":recApproved(r)}
+function wsApprovalIsReturned(r){
+  if(r?._approvalKind==="record")return !!r.reviewNote&&!recApproved(r);
+  return ["equipment","inspection"].includes(r?._approvalKind)&&["returned","rejected","cancelled","canceled"].includes(String(r.review?.status||"").toLowerCase());
+}
+function wsApprovalIsPending(r){
+  if(wsApprovalIsDone(r)||wsApprovalIsReturned(r))return false;
+  if(r?._approvalKind==="record")return needsReview(r)&&!r.reviewNote&&r.createdBy!==ME.id&&canReview(r);
+  const h=r?._approvalKind==="equipment"?r.h:r;
+  return !!h?.reviewRequired&&!wsApprovalIsReturned(r)&&String(h.review?.status||"pending").toLowerCase()!=="approved"&&inspectionCanApprove()&&(myAccess()?.role==="admin"||!h.reviewTo||h.reviewTo===ME.id)&&h.inspectorUid!==ME.id&&!(h.by_id&&myEmpId()===h.by_id);
+}
 function wsApprovalName(r){const a=r?.review||r?.approved||{};return a.name||profName(profOf(a.by))||empName(profOf(a.by)?.emp_id)||"اسم المعتمد غير مسجل"}
 function wsApprovalTypeKey(r){
   if(["equipment","inspection"].includes(r?._approvalKind))return "equipment";
@@ -10816,7 +10825,7 @@ function wsApprovalTypeKey(r){
 function wsApprovalType(r){return ({equipment:"فحوصات المعدات",incidents:"تقارير الحوادث",inspection:"التفتيش والفحص",training:"التوعية والتدريب",observations:"الملاحظات والمخالفات",permits:"التصاريح",other:"سجلات ونماذج أخرى"})[wsApprovalTypeKey(r)]||"سجلات ونماذج أخرى"}
 function wsApprovalTypeOptions(){return [["all","كل أنواع السجلات"],["incidents","تقارير الحوادث"],["inspection","التفتيش والفحص"],["training","التوعية والتدريب"],["observations","الملاحظات والمخالفات"],["permits","التصاريح"],["equipment","فحوصات المعدات"],["other","سجلات ونماذج أخرى"]]}
 function wsApprovalItems(){
-  const records=(S.records||[]).filter(r=>canReview(r)&&(needsReview(r)||r.review||r.approved)).map(r=>({...r,_approvalKind:"record"}));
+  const records=(S.records||[]).filter(r=>canReview(r)&&(needsReview(r)||recApproved(r)||!!r.reviewNote)).map(r=>({...r,_approvalKind:"record"}));
   const equipment=[],linkedInspectionIds=new Set();
   /* نماذج فحص الشركة مصدر مستقل عن سجل المعدة الدوري؛ تظهر هنا حتى لو لم تُربط بعد بالمعدة */
   if(inspectionCanApprove())for(const x of S.inspections||[]){
@@ -10834,36 +10843,46 @@ function wsApprovalItems(){
   }
   return [...records,...equipment].sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||Number(b.createdAt||0)-Number(a.createdAt||0));
 }
+function wsApprovalReturnedAction(r){
+  if(r?._approvalKind==="equipment")return `<button type="button" class="btn sm ghost" onclick="eqLastCard('${String(r.q?.id||"").replace(/'/g,"&#39;")}','${String(r.q?.kind||"").replace(/'/g,"&#39;")}')">عرض الفحص المرتجع</button>`;
+  if(r?._approvalKind==="inspection")return `<button type="button" class="btn sm ghost" onclick="inspView('${String(r.id||"").replace(/'/g,"\'")}')">عرض الفحص المرتجع</button>`;
+  return `<button type="button" class="btn sm ghost" onclick="printRecord('${String(r.id||"").replace(/'/g,"&#39;")}')">عرض السجل المرتجع</button>`;
+}
 function wsApprovalRow(r){
   const equipment=r._approvalKind==="equipment",inspection=r._approvalKind==="inspection",done=wsApprovalIsDone(r),admin=myAccess()?.role==="admin";
   const title=equipment?`${EQ_K[r.q?.kind]?.one||"معدة"} · ${r.q?.serial||r.q?.code||r.q?.name||"بدون كود"}`:inspection?`${r.equipType||"فحص معدة"} · ${r.code||"بدون كود"}`:(FORMS2?.[r.form]?.title||r.form||"نموذج");
   const detail=equipment?[`الفاحص: ${r.h?.by||"غير مسجل"}`,fmtDate(r.h?.date),r.q?.place].filter(Boolean).join(" · "):inspection?[`الفاحص: ${r.inspector1||"غير مسجل"}`,fmtDate(r.date),r.project].filter(Boolean).join(" · "):[fmtDate(r.date),r.createdBy?(profName(profOf(r.createdBy))||"") : "",r.f?.desc||r.f?.place||""].filter(Boolean).join(" · ");
-  const state=done?`<span class="pill p-appr">تم اعتماده بواسطة: ${esc(wsApprovalName(r))}</span>`:`<span class="pill p-open">بانتظار مراجعتك</span>`;
+  const state=done?`<span class="pill p-appr">تم اعتماده بواسطة: ${esc(wsApprovalName(r))}</span>`:wsApprovalIsReturned(r)?`<span class="pill p-open">مرتجع للتعديل — ليس اعتمادًا معلقًا</span>`:`<span class="pill p-open">بانتظار مراجعتك</span>`;
   const idAttr=String(r.id||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;");
-  const select=!done&&!equipment&&!inspection?`<label class="ws-approval-check" title="تحديد السجل للاعتماد بعد مراجعته"><input class="ws-approval-select" type="checkbox" data-ws-approval-id="${idAttr}" ${_wsApprovalSelected.has(String(r.id))?"checked":""} onchange="wsApprovalSelectionToggle('${String(r.id).replace(/'/g,"\\'")}',this.checked)"><span>تحديد</span></label>`:"";
-  const action=done?(equipment?`<button type="button" class="btn sm ghost" onclick="eqLastCard('${r.q.id}','${r.q.kind}')">عرض الفحص</button>`:inspection?`<button type="button" class="btn sm ghost" onclick="inspView('${String(r.id).replace(/'/g,"\\'")}')">عرض الفحص</button>`:`<button type="button" class="btn sm ghost" onclick="printRecord('${String(r.id).replace(/'/g,"&#39;")}')">عرض السجل</button>`):(equipment?`<button type="button" class="btn sm primary" onclick="eqReview('${r.q.id}',${r.index})">افتح للمراجعة</button>`:inspection?`<button type="button" class="btn sm primary" onclick="inspApprove('${String(r.id).replace(/'/g,"\\'")}')">افتح للمراجعة</button>`:`<button type="button" class="btn sm primary" onclick="printRecord('${String(r.id).replace(/'/g,"&#39;")}')">افتح للمراجعة</button>`);
+  const select=!done&&!wsApprovalIsReturned(r)&&!equipment&&!inspection?`<label class="ws-approval-check" title="تحديد السجل للاعتماد بعد مراجعته"><input class="ws-approval-select" type="checkbox" data-ws-approval-id="${idAttr}" ${_wsApprovalSelected.has(String(r.id))?"checked":""} onchange="wsApprovalSelectionToggle('${String(r.id).replace(/'/g,"\\'")}',this.checked)"><span>تحديد</span></label>`:"";
+  const action=wsApprovalIsReturned(r)?wsApprovalReturnedAction(r):done?(equipment?`<button type="button" class="btn sm ghost" onclick="eqLastCard('${r.q.id}','${r.q.kind}')">عرض الفحص</button>`:inspection?`<button type="button" class="btn sm ghost" onclick="inspView('${String(r.id).replace(/'/g,"\\'")}')">عرض الفحص</button>`:`<button type="button" class="btn sm ghost" onclick="printRecord('${String(r.id).replace(/'/g,"&#39;")}')">عرض السجل</button>`):(equipment?`<button type="button" class="btn sm primary" onclick="eqReview('${r.q.id}',${r.index})">افتح للمراجعة</button>`:inspection?`<button type="button" class="btn sm primary" onclick="inspApprove('${String(r.id).replace(/'/g,"\\'")}')">افتح للمراجعة</button>`:`<button type="button" class="btn sm primary" onclick="printRecord('${String(r.id).replace(/'/g,"&#39;")}')">افتح للمراجعة</button>`);
   const del=admin&&equipment?`<button type="button" class="btn sm danger ghost" onclick="wsApprovalDelete('equipment','${String(r.q.id).replace(/'/g,"\\'")}',${r.index})" title="مسح نهائي بواسطة الأدمن">🗑 مسح نهائي</button>`:admin&&!inspection?`<button type="button" class="btn sm danger ghost" onclick="wsApprovalDelete('record','${String(r.id).replace(/'/g,"\\'")}',0)" title="مسح نهائي بواسطة الأدمن">🗑 مسح نهائي</button>`:"";
   return `<article class="ws-approval-item">${select}<div class="ws-approval-main"><div class="ws-approval-title">${esc(title)}</div><div class="ws-approval-meta">${esc(detail)}</div><div class="ws-approval-tags"><span class="ws-approval-type">${esc(wsApprovalType(r))}</span>${state}</div></div><div class="ws-approval-action">${action}${del}</div></article>`;
 }
 function wsApprovalRender(){
   const all=wsApprovalItems(),pending=all.filter(wsApprovalIsPending),done=all.filter(wsApprovalIsDone);
-  const mode=_wsApprovalMode,q=normName(_wsApprovalQuery||""),statusBase=mode==="all"?all:mode==="approved"?done:pending;
-  const base=_wsApprovalCategory==="all"?statusBase:statusBase.filter(r=>_wsApprovalCategory==="equipment"?["equipment","inspection"].includes(r._approvalKind):r._approvalKind==="record");
-  const typed=_wsApprovalTypeFilter==="all"?base:base.filter(r=>wsApprovalTypeKey(r)===_wsApprovalTypeFilter);
+  const returned=all.filter(wsApprovalIsReturned),mode=_wsApprovalMode,q=normName(_wsApprovalQuery||""),statusBase=mode==="all"?all:mode==="approved"?done:mode==="returned"?returned:pending;
+  const inCategory=r=>_wsApprovalCategory==="all"||(_wsApprovalCategory==="equipment"?["equipment","inspection"].includes(r._approvalKind):r._approvalKind==="record");
+  const inType=r=>_wsApprovalTypeFilter==="all"||wsApprovalTypeKey(r)===_wsApprovalTypeFilter;
+  const scope=all.filter(r=>inCategory(r)&&inType(r));
+  const pendingScope=scope.filter(wsApprovalIsPending),doneScope=scope.filter(wsApprovalIsDone),returnedScope=scope.filter(wsApprovalIsReturned);
+  const base=statusBase.filter(inCategory);
+  const typed=base.filter(inType);
   const shown=typed.filter(r=>!q||normName([r._approvalKind==="equipment"?`${EQ_K[r.q?.kind]?.one||"معدة"} ${r.q?.serial||r.q?.code||r.q?.name||""}`:r._approvalKind==="inspection"?`${r.equipType||"فحص معدة"} ${r.code||""}`:FORMS2?.[r.form]?.title,r.form,r.date,r._approvalKind==="equipment"?r.h?.by:r._approvalKind==="inspection"?r.inspector1:profName(profOf(r.createdBy)),r.f?.desc,r.f?.place,wsApprovalName(r),wsApprovalType(r)].join(" ")).includes(q));
   const rows=$("wsApprovalRows");
   if(rows){
     const visible=shown.slice(0,_wsApprovalLimit),remaining=Math.max(0,shown.length-visible.length);
-    const emptyTitle=mode==="pending"?"لا توجد اعتمادات معلقة في هذا التصنيف":"لا توجد سجلات في هذا العرض";
-    const emptyDesc=_wsApprovalCategory==="equipment"&&pending.length?`يوجد ${pending.length} سجل معلق في تصنيفات أخرى، لكن لا توجد فحوصات معدات مطابقة للفلاتر الحالية. راجع عداد فحوصات المعدات أو اختر «كل التصنيفات».`:`جرّب تغيير التصنيف أو كلمة البحث. إذا كان الفحص محفوظًا ولا يظهر، حدّث البيانات وتحقق من حالة الإحالة للاعتماد.`;
+    const emptyTitle=mode==="pending"?"لا توجد اعتمادات معلقة في هذا التصنيف":mode==="returned"?"لا توجد سجلات مرتجعة للتعديل في هذا التصنيف":"لا توجد سجلات في هذا العرض";
+    const equipmentPending=all.filter(r=>["equipment","inspection"].includes(r._approvalKind)&&wsApprovalIsPending(r)).length;
+    const emptyDesc=_wsApprovalCategory==="equipment"&&equipmentPending?`يوجد ${equipmentPending} فحص معدات معلق، لكن لا يطابق البحث أو نوع السجل أو الحالة المختارة. امسح البحث واختر «كل أنواع السجلات» ثم «المعلقة».`:_wsApprovalCategory==="equipment"&&pending.length?`لا توجد فحوصات معدات معلقة لهذا الحساب. يوجد ${pending.length} اعتماد معلق في النماذج والسجلات الأخرى.`:`جرّب تغيير التصنيف أو كلمة البحث. السجل المرتجع يظهر في تبويب «مرتجعة للتعديل»، وليس ضمن الاعتمادات المعلقة.`;
     rows.innerHTML=visible.length?visible.map(wsApprovalRow).join(""):`<div class="card">${emptyState(emptyTitle,emptyDesc)}</div>`;
     if(remaining)rows.insertAdjacentHTML("beforeend",`<div class="ws-approval-more"><button type="button" class="btn primary" onclick="wsApprovalMore()">عرض المزيد من الاعتمادات (${remaining})</button></div>`);
   }
-  const counts=$("wsApprovalCounts");if(counts)counts.textContent=`عرض ${Math.min(shown.length,_wsApprovalLimit)} من ${shown.length} سجل مطابق · إجمالي التصنيف ${typed.length} · المعلقة ${pending.length} · المعتمدة ${done.length}`;
+  const counts=$("wsApprovalCounts");if(counts)counts.textContent=`عرض ${Math.min(shown.length,_wsApprovalLimit)} من ${shown.length} نتيجة · إجمالي هذا التصنيف ${scope.length} · المعلقة هنا ${pendingScope.length} · المعتمدة هنا ${doneScope.length} · المرتجعة هنا ${returnedScope.length} · عدادات أعلى الشاشة تخص المركز كله`;
   const typeSelect=$("wsApprovalTypeFilter");if(typeSelect&&typeSelect.value!==_wsApprovalTypeFilter)typeSelect.value=_wsApprovalTypeFilter;
-  ["pending","approved","all"].forEach(k=>{const b=$("wsApprovalTab_"+k);if(b)b.classList.toggle("primary",mode===k)});
+  ["pending","approved","returned","all"].forEach(k=>{const b=$("wsApprovalTab_"+k);if(b)b.classList.toggle("primary",mode===k)});
   ["all","records","equipment"].forEach(k=>{const b=$("wsApprovalCat_"+k);if(b)b.classList.toggle("primary",_wsApprovalCategory===k)});
-  const equipmentCat=$("wsApprovalCat_equipment");if(equipmentCat){const ep=all.filter(r=>["equipment","inspection"].includes(r._approvalKind)&&wsApprovalIsPending(r)).length,ea=all.filter(r=>["equipment","inspection"].includes(r._approvalKind)).length;equipmentCat.textContent=`فحوصات المعدات (${ep} معلقة · ${ea} إجمالي)`;}
+  const equipmentCat=$("wsApprovalCat_equipment");if(equipmentCat){const ep=all.filter(r=>["equipment","inspection"].includes(r._approvalKind)&&wsApprovalIsPending(r)).length,ea=all.filter(r=>["equipment","inspection"].includes(r._approvalKind)).length;equipmentCat.textContent=`فحوصات المعدات (${ep} معلقة · ${ea} معروضة بالمركز)`;}
   wsApprovalSelectionUi();
 }
 function wsApprovalSelectionUi(){
@@ -10876,14 +10895,14 @@ function wsApprovalClearSelection(){_wsApprovalSelected.clear();wsApprovalRender
 async function wsApprovalBulkApprove(){
   if(!_wsApprovalSelected.size){toast("حدد السجلات التي راجعتها أولاً");return}
   const ids=[..._wsApprovalSelected],items=ids.map(id=>(S.records||[]).find(r=>String(r.id)===id)).filter(Boolean);
-  if(items.length!==ids.length||items.some(r=>!needsReview(r)||!canReview(r)||r.createdBy===ME.id||recApproved(r))){toast("بعض السجلات لم تعد مؤهلة للاعتماد. حدّث القائمة وأعد التحديد.");_wsApprovalSelected.clear();wsApprovalRender();return}
+  if(items.length!==ids.length||items.some(r=>!needsReview(r)||!!r.reviewNote||!canReview(r)||r.createdBy===ME.id||recApproved(r))){toast("بعض السجلات لم تعد مؤهلة للاعتماد. حدّث القائمة وأعد التحديد.");_wsApprovalSelected.clear();wsApprovalRender();return}
   openSheet("اعتماد السجلات المحددة",`<div class="banner">سيتم اعتماد <b>${items.length}</b> سجلًا محددًا بتوقيعك الشخصي. لا يشمل هذا الإجراء فحوصات المعدات؛ يجب مراجعة كل فحص واعتماده منفردًا.</div><div class="list">${items.map(r=>`<div class="li"><div class="grow"><b>${esc(FORMS2?.[r.form]?.title||r.form||"نموذج")}</b><div class="muted">${fmtDate(r.date)} · ${esc(profName(profOf(r.createdBy))||"")}</div></div></div>`).join("")}</div><label class="ws-approval-confirm"><input type="checkbox" name="reviewed" value="yes" required> أؤكد أنني فتحت وراجعت محتوى كل سجل محدد، وأوافق على اعتمادها بتوقيعي.</label>`,async fd=>{
     if(fd.reviewed!=="yes")return "لازم تؤكد مراجعة محتوى كل سجل قبل الاعتماد الجماعي";
     const signature=await mySig();if(!signature)return "احفظ توقيعك من ملفك الشخصي قبل الاعتماد";
     let okCount=0,failed=[];
     for(const item of items){
       const r=(S.records||[]).find(x=>x.id===item.id);
-      if(!r||!needsReview(r)||!canReview(r)||r.createdBy===ME.id||recApproved(r)){failed.push(item.id);continue}
+      if(!r||!needsReview(r)||!!r.reviewNote||!canReview(r)||r.createdBy===ME.id||recApproved(r)){failed.push(item.id);continue}
       const me=myEmpName(),at=Date.now(),patch={review:{status:"approved",by:ME.id,name:me,at,signature},reviewNote:""};
       patch.signs={...(r.signs||{}),[ME.id]:{uid:ME.id,name:me,at}};
       const saved=await write(()=>upsert("records",r.id,patch),null);
@@ -10930,7 +10949,7 @@ function wsApprovalCenterHtml(){
   const all=wsApprovalItems(),pending=all.filter(wsApprovalIsPending),done=all.filter(wsApprovalIsDone);
   const equipmentPending=all.filter(r=>["equipment","inspection"].includes(r._approvalKind)&&wsApprovalIsPending(r)).length;
   const equipmentAll=all.filter(r=>["equipment","inspection"].includes(r._approvalKind)).length;
-  return `<div class="ws-approval-center"><input class="ws-approval-search" type="search" placeholder="ابحث باسم النموذج أو المعدة أو الموظف أو التاريخ..." value="${esc(_wsApprovalQuery)}" oninput="wsApprovalSearch(this.value)"><div class="ws-approval-toolbar"><div class="ws-approval-tabs"><button id="wsApprovalTab_pending" class="btn sm ${_wsApprovalMode==="pending"?"primary":""}" onclick="wsApprovalSwitch('pending')">المعلقة (${pending.length})</button><button id="wsApprovalTab_approved" class="btn sm ${_wsApprovalMode==="approved"?"primary":""}" onclick="wsApprovalSwitch('approved')">المعتمدة (${done.length})</button><button id="wsApprovalTab_all" class="btn sm ${_wsApprovalMode==="all"?"primary":""}" onclick="wsApprovalSwitch('all')">عرض الكل (${all.length})</button></div><div class="ws-approval-tabs"><button id="wsApprovalCat_all" class="btn sm ${_wsApprovalCategory==="all"?"primary":""}" onclick="wsApprovalCategorySwitch('all')">كل التصنيفات</button><button id="wsApprovalCat_records" class="btn sm ${_wsApprovalCategory==="records"?"primary":""}" onclick="wsApprovalCategorySwitch('records')">النماذج والسجلات</button><button id="wsApprovalCat_equipment" class="btn sm ${_wsApprovalCategory==="equipment"?"primary":""}" onclick="wsApprovalCategorySwitch('equipment')">فحوصات المعدات (${equipmentPending} معلقة · ${equipmentAll} إجمالي)</button></div><div class="field"><label for="wsApprovalTypeFilter">تصنيف السجل</label><select id="wsApprovalTypeFilter" class="ws-approval-search" onchange="wsApprovalTypeSwitch(this.value)">${wsApprovalTypeOptions().map(([v,t])=>`<option value="${v}" ${_wsApprovalTypeFilter===v?"selected":""}>${t}</option>`).join("")}</select></div><div class="ws-approval-bulkbar"><button type="button" class="btn sm" onclick="wsApprovalSelectVisible()">تحديد الظاهر</button><button type="button" class="btn sm ghost" onclick="wsApprovalClearSelection()">إلغاء التحديد</button><button type="button" id="wsApprovalBulkBtn" class="btn sm primary" onclick="wsApprovalBulkApprove()" disabled>اعتماد المحدد (0)</button><span id="wsApprovalSelectionCount" class="muted">لم يتم تحديد سجلات</span></div></div><div class="muted ws-approval-count" id="wsApprovalCounts"></div><div id="wsApprovalRows" class="ws-approval-list"></div></div>`;
+  return `<div class="ws-approval-center"><input class="ws-approval-search" type="search" placeholder="ابحث باسم النموذج أو المعدة أو الموظف أو التاريخ..." value="${esc(_wsApprovalQuery)}" oninput="wsApprovalSearch(this.value)"><div class="ws-approval-toolbar"><div class="ws-approval-tabs"><button id="wsApprovalTab_pending" class="btn sm ${_wsApprovalMode==="pending"?"primary":""}" onclick="wsApprovalSwitch('pending')">المعلقة — إجمالي المركز (${pending.length})</button><button id="wsApprovalTab_approved" class="btn sm ${_wsApprovalMode==="approved"?"primary":""}" onclick="wsApprovalSwitch('approved')">المعتمدة — إجمالي المركز (${done.length})</button><button id="wsApprovalTab_returned" class="btn sm ${_wsApprovalMode==="returned"?"primary":""}" onclick="wsApprovalSwitch('returned')">مرتجعة للتعديل (${all.filter(wsApprovalIsReturned).length})</button><button id="wsApprovalTab_all" class="btn sm ${_wsApprovalMode==="all"?"primary":""}" onclick="wsApprovalSwitch('all')">عرض الكل (${all.length})</button></div><div class="ws-approval-tabs"><button id="wsApprovalCat_all" class="btn sm ${_wsApprovalCategory==="all"?"primary":""}" onclick="wsApprovalCategorySwitch('all')">كل التصنيفات</button><button id="wsApprovalCat_records" class="btn sm ${_wsApprovalCategory==="records"?"primary":""}" onclick="wsApprovalCategorySwitch('records')">النماذج والسجلات</button><button id="wsApprovalCat_equipment" class="btn sm ${_wsApprovalCategory==="equipment"?"primary":""}" onclick="wsApprovalCategorySwitch('equipment')">فحوصات المعدات (${equipmentPending} معلقة · ${equipmentAll} معروضة بالمركز)</button></div><div class="field"><label for="wsApprovalTypeFilter">تصنيف السجل</label><select id="wsApprovalTypeFilter" class="ws-approval-search" onchange="wsApprovalTypeSwitch(this.value)">${wsApprovalTypeOptions().map(([v,t])=>`<option value="${v}" ${_wsApprovalTypeFilter===v?"selected":""}>${t}</option>`).join("")}</select></div><div class="ws-approval-bulkbar"><button type="button" class="btn sm" onclick="wsApprovalSelectVisible()">تحديد الظاهر</button><button type="button" class="btn sm ghost" onclick="wsApprovalClearSelection()">إلغاء التحديد</button><button type="button" id="wsApprovalBulkBtn" class="btn sm primary" onclick="wsApprovalBulkApprove()" disabled>اعتماد المحدد (0)</button><span id="wsApprovalSelectionCount" class="muted">لم يتم تحديد سجلات</span></div></div><div class="muted ws-approval-count" id="wsApprovalCounts"></div><div id="wsApprovalRows" class="ws-approval-list"></div></div>`;
 }
 function wsFocusDefs(){
   const P=(typeof pendingForMe==="function")?pendingForMe():{sup:[],final:[],mine:[]};
