@@ -2480,7 +2480,7 @@ function hseFinal(){const a=myAccess();return !!a&&(can("ptw.final")||tabLevel("
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="15.1.7";
+const APP_VER="15.1.8";
 const APP_BUILD="2026-12-12";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
@@ -8604,9 +8604,11 @@ window.eqQuickFormPreview=async function(qid,idx,t){
   const code=INSP_SPECS?.[t]?.code||"F-HSE-18-01";
   const rec={equipType:t,code:q.code||q.serial||"",date:h.date||"",project:q.place||"",inspector1:h.by||"",sig1:h.sigImg||"",inspector2:h.review?.name||"",sig2:h.review?.signature||"",status:Object.values(h.res||{}).every(v=>v!=="nok")?"pass":"fail",checks:{},notes_items:{},note:Array.isArray(h.notes)?h.notes.join(" · "):(h.notes||""),failCount:0};
   const canApproveNow=!!(h.reviewRequired&&h.review?.status!=="approved"&&(myAccess()?.role==="admin"||!h.reviewTo||h.reviewTo===ME.id)&&h.inspectorUid!==ME.id&&!(h.by_id&&myEmpId()===h.by_id)&&inspectionCanApprove());
-  const extra=canApproveNow?`<button class="btn primary" id="pvApproveQuickInspection">✓ اعتمد الفحص</button>`:"";
+  const canDeleteQuick=myAccess()?.role==="admin"||h.inspectorUid===ME.id||h.createdBy===ME.id||(myEmpId()&&(h.by_id===myEmpId()||h.inspector1Id===myEmpId()))||(myEmpName()&&normName(h.by)===normName(myEmpName()));
+  const extra=(canApproveNow?`<button class="btn primary" id="pvApproveQuickInspection">✓ اعتمد الفحص</button>`:"")+(canDeleteQuick?`<button class="btn danger" id="pvDeleteQuickInspection">🗑 مسح السجل</button>`:"");
   const V=openViewer("نموذج الفحص — "+t+" · "+rec.code,{filename:`${code} ${t} ${rec.code}.pdf`,extra});
   if(canApproveNow){const ab=V.root.querySelector("#pvApproveQuickInspection");if(ab)ab.onclick=()=>eqApproveFromViewer(qid,idx,V)}
+  {const dbtn=V.root.querySelector("#pvDeleteQuickInspection");if(dbtn)dbtn.onclick=()=>eqQuickDeleteFromViewer(qid,idx,V)}
   try{let pages=await inspOriginalPages(rec);if(!pages?.length)pages=await htmlCanvases(inspPrintHTML(rec));V.setPages(pages);V.note("الفحص ده اتسجّل كفحص سريع: بيانات الرأس والتوقيع متعبّية، لكن بنود النموذج ما اتسجّلتش بند بند. للفحص الكامل استخدم «املأ النموذج الرسمي».",true)}catch(e){console.error(e);V.fail("معرفتش أفتح النموذج.")}
 };
 window.inspPick=function(t){
@@ -9244,15 +9246,71 @@ async function inspApproveFromViewer(id,V){
 }
 
 
+/* V15.1.8 — مسح السجل من عارض نموذج الشركة للفاحص صاحب السجل أو الأدمن فقط. */
+function inspViewerCanDelete(x){
+  if(!x)return false;
+  if(myAccess()?.role==="admin")return true;
+  const empId=myEmpId(),uid=ME?.id||"";
+  if(x.inspectorUid&&x.inspectorUid===uid)return true;
+  if(x.createdBy&&x.createdBy===uid)return true;
+  if(empId&&(x.inspector1Id===empId||x.by_id===empId))return true;
+  const mine=normName(myEmpName());
+  return !!(mine&&(normName(x.inspector1)===mine||normName(x.by)===mine));
+}
+function inspDeleteFromViewer(id,V){
+  const x=(S.inspections||[]).find(r=>r.id===id);
+  if(!x){toast("السجل مش موجود أو اتحذف بالفعل");return}
+  if(!inspViewerCanDelete(x)){toast("مسح السجل متاح للفاحص صاحب السجل أو الأدمن فقط");return}
+  confirmSheet("مسح سجل الفحص نهائيًا",`سيتم حذف فحص «${x.equipType||"المعدة"}» بتاريخ ${fmtDate(x.date)} وكافة نسخه المرتبطة بالفحص الدوري. لا يمكن التراجع عن هذا الإجراء.`,async()=>{
+    const ok=await write(async()=>{
+      await db.collection("inspections").doc(id).delete();
+      for(const q of (S.equipment||[])){
+        const old=Array.isArray(q.insp)?q.insp:[];
+        const next=old.filter(h=>h.sourceInspectionId!==id);
+        if(next.length!==old.length)await upsert("equipment",q.id,{insp:next});
+      }
+    },null);
+    if(!ok)return;
+    toast("تم مسح سجل الفحص والنسخ المرتبطة ✔");
+    pvClose();
+    refresh();
+  },"مسح نهائي");
+}
+function eqQuickDeleteFromViewer(qid,index,V){
+  const q=(S.equipment||[]).find(r=>r.id===qid),h=q?.insp?.[index];
+  if(!q||!h){toast("سجل الفحص مش موجود أو اتحذف بالفعل");return}
+  const allowed=myAccess()?.role==="admin"||h.inspectorUid===ME.id||h.createdBy===ME.id||(myEmpId()&&(h.by_id===myEmpId()||h.inspector1Id===myEmpId()))||(myEmpName()&&normName(h.by)===normName(myEmpName()));
+  if(!allowed){toast("مسح السجل متاح للفاحص صاحب السجل أو الأدمن فقط");return}
+  confirmSheet("مسح سجل الفحص نهائيًا",`سيتم حذف فحص «${EQ_K[q.kind]?.one||q.name||"المعدة"}» بتاريخ ${fmtDate(h.date)} من سجل المعدة. لا يمكن التراجع عن هذا الإجراء.`,async()=>{
+    const fresh=(S.equipment||[]).find(r=>r.id===qid),list=[...(fresh?.insp||[])];
+    if(!list[index])return;
+    const [removed]=list.splice(index,1);
+    const ok=await write(async()=>{
+      await upsert("equipment",qid,{insp:list});
+      if(removed?.sourceInspectionId){
+        const sid=removed.sourceInspectionId;
+        await db.collection("inspections").doc(sid).delete();
+        for(const other of (S.equipment||[]))if(other.id!==qid){
+          const prev=Array.isArray(other.insp)?other.insp:[],next=prev.filter(z=>z.sourceInspectionId!==sid);
+          if(next.length!==prev.length)await upsert("equipment",other.id,{insp:next});
+        }
+      }
+    },null);
+    if(!ok)return;
+    toast("تم مسح سجل الفحص ✔");pvClose();refresh();
+  },"مسح نهائي");
+}
+
 async function inspPrint(id){
   const x=S.inspections?.find(r=>r.id===id);
   if(!x){toast("الفحص مش موجود");return}
   const code=(typeof INSP_SPECS!=="undefined"&&INSP_SPECS[x.equipType]||{}).code||"F-HSE-18-01";
   /* 8.9.240: العنوان كان "فحص <المعدة>" من غير تاريخ، فنموذج قديم كان بيتفتح من غير ما حد ياخد باله */
   const canApproveNow=!!(x.reviewRequired&&x.review?.status!=="approved"&&(myAccess()?.role==="admin"||!x.reviewTo||x.reviewTo===ME.id)&&x.inspectorUid!==ME.id&&!(x.by_id&&myEmpId()===x.by_id)&&inspectionCanApprove());
-  const extra=canApproveNow?`<button class="btn primary" id="pvApproveInspection">✓ اعتمد الفحص</button>`:"";
+  const extra=(canApproveNow?`<button class="btn primary" id="pvApproveInspection">✓ اعتمد الفحص</button>`:"")+(inspViewerCanDelete(x)?`<button class="btn danger" id="pvDeleteInspection">🗑 مسح السجل</button>`:"");
   const V=openViewer("نموذج الشركة — "+(x.equipType||"")+(x.date?" · "+fmtDate(x.date):""),{filename:`${code} ${x.equipType||""} ${x.date||""}.pdf`,extra});
   if(canApproveNow){const ab=V.root.querySelector("#pvApproveInspection");if(ab)ab.onclick=()=>inspApproveFromViewer(id,V)}
+  {const dbtn=V.root.querySelector("#pvDeleteInspection");if(dbtn)dbtn.onclick=()=>inspDeleteFromViewer(id,V)}
   try{
     let pages=await inspOriginalPages(x);   /* النموذج الأصلي للشركة */
     if(!pages||!pages.length)pages=await htmlCanvases(inspPrintHTML(x)); /* نموذج بديل للمعدات اللي مالهاش أصل */
