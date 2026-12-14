@@ -2480,8 +2480,8 @@ function hseFinal(){const a=myAccess();return !!a&&(can("ptw.final")||tabLevel("
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="15.1.8";
-const APP_BUILD="2026-12-12";
+const APP_VER="16.0.0";
+const APP_BUILD="2026-12-13";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
 async function checkAppUpdate(loud){
@@ -2900,7 +2900,7 @@ async function eqApproveFromViewer(qid,index,V){
   if(h.taskId){const task=S.tasks.find(t=>t.id===h.taskId);if(task)try{await taskFinish(task,{eqId:qid})}catch(e){console.error(e)}}
   /* حدّث صفحات النموذج نفسه مع إبقاء العارض مفتوحًا */
   const updated={...current,review:{status:"approved",...approved},inspector2:myEmpName(),sig2:signature};
-  try{let pages=await inspOriginalPages(updated);if(!pages?.length)pages=await htmlCanvases(inspPrintHTML(updated));if(V&&pages?.length)V.setPages(pages)}catch(e){console.error("refresh approved quick inspection",e)}
+  try{const pages=await inspOriginalPages(updated);if(V&&pages?.length)V.setPages(pages);else V?.note?.("تم حفظ الاعتماد، لكن تعذر تحديث صورة النموذج الأصلي. أعد فتح النموذج بعد التحقق من ملفات forms.",true)}catch(e){console.error("refresh approved quick inspection",e);V?.note?.("تم حفظ الاعتماد، لكن تعذر تحديث صورة النموذج الأصلي. النموذج ما زال مفتوحًا.",true)}
   V?.root?.querySelector("#pvApproveQuickInspection")?.remove();
   V?.actions?.(`<span data-extra class="pill p-appr">✔ تم الاعتماد بتوقيع ${esc(myEmpName())}</span>`);
   V?.note?.("تم اعتماد الفحص وحفظ توقيعك. النموذج ما زال مفتوحًا ويمكنك مراجعته أو طباعته.",true);
@@ -8599,7 +8599,7 @@ window.inspTypeHidePreview=function(){const tip=document.getElementById("inspTyp
 window.inspTemplatePreview=async function(t){
   if(!INSP_FORMS[t])return;
   const code=INSP_SPECS?.[t]?.code||"F-HSE-18-01",V=openViewer("النموذج الفارغ — "+t,{filename:`${code} ${t} نموذج فارغ.pdf`});
-  try{let pages=await inspOriginalPages({equipType:t,checks:{},notes_items:{}});if(!pages?.length)pages=await htmlCanvases(inspPrintHTML({equipType:t,checks:{},notes_items:{},status:"",date:"",ownership:"",project:"",code:"",dept:"",failCount:0}));V.setPages(pages);V.note("نموذج فارغ للعرض والطباعة؛ لن تُحفظ فيه أي بيانات.",true)}catch(e){console.error(e);V.fail("معرفتش أفتح النموذج الفارغ.")}
+  try{const pages=await inspOriginalPages({equipType:t,checks:{},notes_items:{}});if(!pages?.length)throw new Error("official_company_template_missing");V.setPages(pages);V.note("نموذج الشركة الأصلي الفارغ للعرض والطباعة؛ لن تُحفظ فيه أي بيانات.",true)}catch(e){console.error(e);V.fail("تعذر تحميل صورة نموذج الشركة الأصلي. تحقق من مجلد forms.")}
 };
 
 /* عرض نموذج الشركة بخانات الفحص السريع (التاريخ والكود والفاحص والتوقيع). بنود النموذج ما بتتعبّاش لأن الفحص السريع مسجّل ببنود عامة */
@@ -8618,7 +8618,18 @@ window.eqQuickFormPreview=async function(qid,idx,t){
   const V=openViewer("نموذج الشركة — "+formType+" · "+rec.code,{filename:`${code} ${formType} ${rec.code}.pdf`,extra});
   if(canApproveNow){const ab=V.root.querySelector("#pvApproveQuickInspection");if(ab)ab.onclick=()=>eqApproveFromViewer(qid,idx,V)}
   {const dbtn=V.root.querySelector("#pvDeleteQuickInspection");if(dbtn)dbtn.onclick=()=>eqQuickDeleteFromViewer(qid,idx,V)}
-  try{let pages=officialType?await inspOriginalPages(rec):null;if(!pages?.length)pages=await htmlCanvases(inspPrintHTML(rec));if(!pages?.length)throw new Error("empty inspection preview");V.setPages(pages);V.note(officialType?"تم عرض نموذج الشركة المرتبط بالمعدة. الفحص السريع يسجل الحالة العامة ولا يملأ بنود النموذج بندًا بندًا.":"لم يتم العثور على نموذج شركة مطابق لاسم المعدة؛ تم عرض بيانات الفحص السريع وبنوده العامة بدلًا من إغلاق العرض بصمت.",true)}catch(e){console.error("eqQuickFormPreview failed",e);V.fail("تعذر تجهيز نموذج الفحص. تحقق من ملفات نماذج الشركة والاتصال ثم أعد المحاولة.");toast("تعذر فتح نموذج الفحص؛ لم يتم حذف أو تعديل أي بيانات.")}
+  try{
+    let pages;
+    if(officialType){
+      pages=await inspOriginalPages(rec);
+      if(!pages?.length)throw new Error("official_company_template_missing");
+    }else{
+      pages=await htmlCanvases(inspPrintHTML(rec));
+      if(!pages?.length)throw new Error("empty inspection preview");
+    }
+    V.setPages(pages);
+    V.note(officialType?"تم عرض نموذج الشركة الأصلي المرتبط بالمعدة. الفحص السريع يسجل الحالة العامة ولا يملأ بنود النموذج بندًا بندًا.":"لا يوجد نموذج شركة مطابق لهذا النوع؛ المعروض ملخص فحص عام وليس نموذج الشركة.",true);
+  }catch(e){console.error("eqQuickFormPreview failed",e);V.fail("تعذر تجهيز نموذج الشركة الأصلي. تأكد من رفع مجلد forms كاملًا بجانب index.html ثم أعد المحاولة. لم يتم عرض نموذج بديل.");toast("تعذر فتح نموذج الشركة؛ لم يتم حذف أو تعديل أي بيانات.")}
 };
 window.inspPick=function(t){
   if(!INSP_FORMS[t])return;
@@ -9243,10 +9254,9 @@ async function inspApproveFromViewer(id,V){
   /* أعد رسم نموذج الشركة بالتوقيع الجديد من غير إغلاق عارض المستند */
   try{
     const updated=S.inspections?.find(r=>r.id===id)||{...current,...patch};
-    let pages=await inspOriginalPages(updated);
-    if(!pages||!pages.length)pages=await htmlCanvases(inspPrintHTML(updated));
-    pages=[...pages,...await inspAttachmentPages(updated)];
-    if(V&&pages.length)V.setPages(pages);
+    const pages=await inspOriginalPages(updated);
+    if(pages?.length){const allPages=[...pages,...await inspAttachmentPages(updated)];if(V)V.setPages(allPages)}
+    else V?.note?.("تم حفظ الاعتماد، لكن تعذر تحديث النموذج الأصلي. النموذج ما زال مفتوحًا.",true);
   }catch(e){console.error("refresh approved inspection",e)}
   V?.root?.querySelector("#pvApproveInspection")?.remove();
   V?.actions?.(`<span data-extra class="pill p-appr">✔ تم الاعتماد بتوقيع ${esc(myEmpName())}</span>`);
@@ -9321,11 +9331,15 @@ async function inspPrint(id){
   if(canApproveNow){const ab=V.root.querySelector("#pvApproveInspection");if(ab)ab.onclick=()=>inspApproveFromViewer(id,V)}
   {const dbtn=V.root.querySelector("#pvDeleteInspection");if(dbtn)dbtn.onclick=()=>inspDeleteFromViewer(id,V)}
   try{
-    let pages=await inspOriginalPages(x);   /* النموذج الأصلي للشركة */
-    if(!pages||!pages.length)pages=await htmlCanvases(inspPrintHTML(x)); /* نموذج بديل للمعدات اللي مالهاش أصل */
-    pages=[...pages,...await inspAttachmentPages(x)];
-    if(pages.length)V.setPages(pages);else V.fail("معرفتش أجهّز صفحات الفحص.");
-  }catch(e){console.error(e);try{V.setHtml(inspPrintHTML(x))}catch(e2){V.fail()}}
+    const pages=await inspOriginalPages(x);   /* نموذج الشركة الأصلي فقط */
+    if(!pages||!pages.length)throw new Error("official_company_template_missing");
+    const allPages=[...pages,...await inspAttachmentPages(x)];
+    V.setPages(allPages);
+  }catch(e){
+    console.error("Company inspection template unavailable",e);
+    V.fail("تعذر تحميل نموذج الشركة الأصلي F-HSE-18-01. تأكد من رفع مجلد forms كاملًا بجانب index.html ثم أعد تحميل الصفحة. لم يتم عرض نموذج بديل حتى لا تظهر بيانات بتنسيق غير معتمد.");
+    toast("ملفات نموذج الشركة غير مكتملة — لم يتم عرض نموذج بديل.");
+  }
 }
 
 /* ---------- حصر طفايات الحريق ---------- */
