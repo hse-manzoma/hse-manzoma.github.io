@@ -5017,6 +5017,17 @@ async function recordFormBase(fid,id,preset){
       if(dupes.length){for(const a of uploadedPhotos)try{await assetsNS?.delete(a)}catch(e){}return dupWarnMsg(fid,dupes)}
     }
     if(TASK_RUN)data.taskId=(typeof TASK_RUN==="string"?TASK_RUN:TASK_RUN.id)||"";
+
+    /* 8.9.239 — توقيع المنشئ: يُحفظ مرة واحدة عند إنشاء السجل فقط. */
+    if(!id&&ME.id){
+      try{
+        const creatorSignature=await mySig();
+        if(creatorSignature){
+          const creatorName=myEmpName();
+          data.signs={...(data.signs||{}),[ME.id]:{uid:ME.id,name:creatorName,at:Date.now(),signature:creatorSignature}};
+        }
+      }catch(e){console.warn("creator signature",e)}
+    }
     const ok=await write(async()=>{if(id)await upsert("records",id,data);else{data.serial=nextRecSerial(fid);data.createdAt=Date.now();data.createdBy=ME.id||"";rid=recordDuplicateDocId(fid,data);const ref=await db.doc("records/"+rid).get();if(ref.exists)throw Object.assign(new Error("duplicate_record"),{code:"duplicate_record"});await upsert("records",rid,data)}},"اتحفظ");
     if(ok){for(const a of removed){try{await assetsNS?.delete(a)}catch(e){}}}else{for(const a of uploadedPhotos)try{await assetsNS?.delete(a)}catch(e){}}
     if(ok&&rid&&fid==="F-HSE-07-01"&&!can("sys.admin")){const admins=(S.profiles||[]).filter(p=>p.role==="admin"&&!p.disabled).map(p=>p.id);if(admins.length)notifyUsers(admins,"🚨 مخالفة جديدة للمراجعة",`${currentActor||myEmpName()} أرسل إخطار مخالفة للمراجعة والتوقيع`,`?go=rec&id=${encodeURIComponent(rid)}`)}
