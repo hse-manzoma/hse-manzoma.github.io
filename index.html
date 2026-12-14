@@ -5572,7 +5572,26 @@ async function printRecord(id){
   const extTw=tweakBtn(r.form,`printRecord('${r.id}')`);
   const ext3=extTw+ext2+(atc&&canSignGroup("attend")?`<button class="btn" data-extra onclick="pvClose();attendSign('${r.id}')">✍ توقيعات الحضور${atst&&atst.total?` (${atst.signed}/${atst.total})`:""}</button>`:"");
   const approval=r.review?.status==="approved"?r.review:r.approved;
-  const V=openViewer(spec.title,{filename:`${r.form} ${r.date||""}.pdf`,extra:ext3,note:approval?`✔ معتمد من ${esc(approval.name||LEADER())} — ${fmtDate(new Date(approval.at).toISOString().slice(0,10))}`:""});
+  /* التنقل بين سجلات نفس النموذج + حذف السجل من شاشة العرض */
+  const navList=recsOf(r.form).filter(x=>recVisible(x));
+  const navIndex=navList.findIndex(x=>x.id===r.id);
+  const navHtml=(navIndex>=0&&navList.length>1)
+    ? `<button class="btn" data-rec-prev ${navIndex>=navList.length-1?"disabled":""}>→ السابق</button><button class="btn" data-rec-next ${navIndex<=0?"disabled":""}>التالي ←</button>`
+    : "";
+  const deleteHtml=canDelete?`<button class="btn danger" data-rec-delete>🗑 حذف النموذج</button>`:"";
+  const V=openViewer(spec.title,{filename:`${r.form} ${r.date||""}.pdf`,extra:ext3+navHtml+deleteHtml,note:approval?`✔ معتمد من ${esc(approval.name||LEADER())} — ${fmtDate(new Date(approval.at).toISOString().slice(0,10))}`:""});
+  const prevBtn=V.root.querySelector("[data-rec-prev]"),nextBtn=V.root.querySelector("[data-rec-next]");
+  if(prevBtn&&!prevBtn.disabled)prevBtn.onclick=()=>printRecord(navList[navIndex+1].id);
+  if(nextBtn&&!nextBtn.disabled)nextBtn.onclick=()=>printRecord(navList[navIndex-1].id);
+  const deleteBtn=V.root.querySelector("[data-rec-delete]");
+  if(deleteBtn)deleteBtn.onclick=()=>{pvClose();recordDel(r.id)};
+  V.root.addEventListener("keydown",e=>{
+    if(e.target.closest("input,textarea,select,button"))return;
+    if(e.key==="ArrowLeft"&&navIndex<navList.length-1)printRecord(navList[navIndex+1].id);
+    if(e.key==="ArrowRight"&&navIndex>0)printRecord(navList[navIndex-1].id);
+  });
+  if(approval)V.note(`✔ معتمد بتوقيع ${esc(approval.name||LEADER())} — ${fmtDate(new Date(approval.at).toISOString().slice(0,10))}`,true);
+  try{V.setPages([...await renderGeneric(r.form,r),...await photoPages(r,spec.title)])}catch(e){console.error(e);V.fail()}}`✔ معتمد من ${esc(approval.name||LEADER())} — ${fmtDate(new Date(approval.at).toISOString().slice(0,10))}`:""});
   if(approval)V.note(`✔ معتمد بتوقيع ${esc(approval.name||LEADER())} — ${fmtDate(new Date(approval.at).toISOString().slice(0,10))}`,true);
   try{V.setPages([...await renderGeneric(r.form,r),...await photoPages(r,spec.title)])}catch(e){console.error(e);V.fail()}}
 
