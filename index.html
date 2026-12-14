@@ -6825,7 +6825,20 @@ function installRow(){if(matchMedia("(display-mode: standalone)").matches)return
   if(/iphone|ipad|ipod/i.test(navigator.userAgent))return `<div class="li"><div class="grow"><div class="t">📲 تثبيتها كتطبيق على الآيفون</div><div class="s">من Safari اضغط زرار المشاركة ⬆️ وبعدين «Add to Home Screen».</div></div></div>`;
   return `<div class="li"><div class="grow"><div class="t">📲 تثبيتها كتطبيق</div><div class="s">من قايمة المتصفح ⋮ اختار «Install app» أو «Add to Home screen».</div></div></div>`}
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();window._installEvt=e;try{instMount();installFabMount()}catch(x){}if(tab==="dash")refresh()});
-async function installApp(){const e=window._installEvt;if(!e)return;e.prompt();try{await e.userChoice}catch(x){}window._installEvt=null;$("overlayRoot").innerHTML="";refresh()}
+async function installApp(){
+  const e=window._installEvt;
+  if(!e){toast("نافذة التثبيت المباشر غير متاحة حاليًا من المتصفح.");return}
+  try{
+    await e.prompt();
+    const choice=await e.userChoice;
+    if(choice?.outcome==="accepted")toast("بدأ تثبيت منظومة السلامة ✔");
+    else toast("تم إلغاء التثبيت");
+  }catch(x){toast("المتصفح لم يتمكن من فتح نافذة التثبيت. حدّث الصفحة وجرّب مرة أخرى")}
+  window._installEvt=null;
+  $("overlayRoot").innerHTML="";
+  installFabMount();
+  refresh();
+}
 /* ===== 8.9.250: بانر التثبيت =====
    التثبيت كان سطر مدفون جوه «المزيد» فمحدش كان بيلاقيه. دلوقتي بانر فوق الصفحة
    لأي حد لسه مفتح من المتصفح. بيختفي تلقائي بعد التثبيت، و«مش دلوقتي» بتخفيه
@@ -6838,7 +6851,7 @@ function installFabMount(){
   try{
     if(instStandalone()){document.getElementById("installFab")?.remove();return}
     let b=document.getElementById("installFab");
-    if(!b){b=document.createElement("button");b.id="installFab";b.type="button";b.setAttribute("aria-label","تثبيت التطبيق");b.title="تثبيت التطبيق";b.textContent="⬇";b.style.cssText="position:fixed;inset-inline-end:18px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:9997;width:54px;height:54px;border:0;border-radius:50%;background:#168A59;color:#fff;font:700 25px/1 system-ui;box-shadow:0 5px 18px rgba(0,0,0,.24);cursor:pointer";b.onclick=()=>{if(window._installEvt)installApp();else openSheet("تثبيت المنظومة","<p>من قائمة المتصفح ⋮ اختار «تثبيت التطبيق» أو «Add to Home screen». على الآيفون افتح من Safari واضغط مشاركة ثم «Add to Home Screen».</p>",async()=>null,"فهمت")};document.body.appendChild(b)}
+    if(!b){b=document.createElement("button");b.id="installFab";b.type="button";b.setAttribute("aria-label","تثبيت التطبيق");b.title="تثبيت التطبيق";b.textContent="⬇";b.style.cssText="position:fixed;inset-inline-end:18px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:9997;width:54px;height:54px;border:0;border-radius:50%;background:#168A59;color:#fff;font:700 25px/1 system-ui;box-shadow:0 5px 18px rgba(0,0,0,.24);cursor:pointer";b.onclick=()=>{if(window._installEvt)installApp();else toast("نافذة التثبيت المباشر لم تصبح متاحة من المتصفح بعد. افتح الموقع بمتصفح Chrome أو Edge محدّث وانتظر لحظات ثم جرّب.")};document.body.appendChild(b)}
   }catch(e){}
 }
 function instMount(){
@@ -6846,11 +6859,9 @@ function instMount(){
   try{
     const m=document.getElementById("main");if(!m)return;
     const old=document.getElementById("instCard");if(old)old.remove();
-    if(instStandalone()||instHidden()||!ME.id)return;
-    const ios=/iphone|ipad|ipod/i.test(navigator.userAgent),can=!!window._installEvt;
-    const how=can?`<button type="button" class="btn primary" onclick="installApp()" style="white-space:nowrap">📲 ثبّت التطبيق</button>`
-      :ios?`<div class="s" style="margin-top:4px">من Safari: دوس زرار المشاركة ⬆️ تحت، وبعدين <b>Add to Home Screen</b>.</div>`
-           :`<div class="s" style="margin-top:4px">من قائمة المتصفح ⋮ اختار <b>تثبيت التطبيق</b> أو <b>Add to Home screen</b>.</div>`;
+    if(instStandalone()||instHidden()||!ME.id||!window._installEvt)return;
+    const can=true;
+    const how=`<button type="button" class="btn primary" onclick="installApp()" style="white-space:nowrap">📲 تثبيت التطبيق الآن</button>`;
     const d=document.createElement("div");
     d.className="card";d.id="instCard";
     d.style.cssText="margin-bottom:12px;border:1.5px solid #2e9e5b;background:linear-gradient(135deg,rgba(46,158,91,.14),rgba(46,158,91,.04))";
