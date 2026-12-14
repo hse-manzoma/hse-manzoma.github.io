@@ -5591,10 +5591,8 @@ async function printRecord(id){
     if(e.key==="ArrowRight"&&navIndex>0)printRecord(navList[navIndex-1].id);
   });
   if(approval)V.note(`✔ معتمد بتوقيع ${esc(approval.name||LEADER())} — ${fmtDate(new Date(approval.at).toISOString().slice(0,10))}`,true);
-  try{V.setPages([...await renderGeneric(r.form,r),...await photoPages(r,spec.title)])}catch(e){console.error(e);V.fail()}}`✔ معتمد من ${esc(approval.name||LEADER())} — ${fmtDate(new Date(approval.at).toISOString().slice(0,10))}`:""});
-  if(approval)V.note(`✔ معتمد بتوقيع ${esc(approval.name||LEADER())} — ${fmtDate(new Date(approval.at).toISOString().slice(0,10))}`,true);
   try{V.setPages([...await renderGeneric(r.form,r),...await photoPages(r,spec.title)])}catch(e){console.error(e);V.fail()}}
-
+ 
 /* ---------- signature on generic forms ---------- */
 const SIG_FIELDS={"F-HSE-07-03":["sig2"],"F-HSE-05-01":["mgr","mgr_2"],"F-HSE-08-02":["mgr"],"F-HSE-30-02":["mgr"],"F-HSE-07-02":["mgr","mgr_2","mgr_3","mgr_4"],"F-HSE-18-01":["mgr","mgr_2"],
   "F-HSE-10-01":["mgr"],"F-HSE-10-04":["mgr"],"F-HSE-10-05":["mgr"],"F-HSE-10-06":["mgr"],"F-HSE-10-07":["mgr"],"F-HSE-10-08":["mgr"],"F-HSE-08-01":["mgr","mgr_1","mgr_2","mgr_3"],
