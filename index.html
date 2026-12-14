@@ -6459,7 +6459,7 @@ async function mrView(id){const r=S.matreq.find(x=>x.id===id);if(!r)return;await
   const rowY=[532,589,645,702,758,815,872,929,985,1042,1098,1155,1211];
   let o="";
   /* رأس النموذج */
-  o+=T(1622,88,1957,146,"<b>MR-"+r.serial+"</b>",11)+T(1622,146,1957,203,esc(S.settings.project||E.siteName||""),9)+T(1622,203,1957,259,esc(r.projectNo||S.settings.projectNo||""),9)+T(1622,259,1957,316,fmtDate(r.date),9);
+  o+=T(1622,88,1957,146,"<b>"+r.serial+"</b>",11)+T(1622,146,1957,203,esc(S.settings.project||E.siteName||""),9)+T(1622,203,1957,259,esc(r.projectNo||S.settings.projectNo||""),9)+T(1622,259,1957,316,fmtDate(r.date),9);
   const TK={raw:[658.06,117.5],svc:[537.43,117.5],cons:[430.01,117.5],adm:[303.77,117.5]}[r.supplyType||"cons"];if(TK)o+=tick(TK[0],TK[1]);
   o+=T(145,316,361,373,esc(S.settings.deptCode||""),9);
   /* بنود الجدول */
