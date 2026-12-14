@@ -1,7 +1,7 @@
 /* network-first service worker + daily push reminders */
-const C="hse-v374";
+const C="hse-v16-0-0";
 /* الملفات اللي لازم تكون متخزنة عشان المنظومة تفتح وانت مفيش نت */
-const SHELL=["./","index.html","supa.js","forms.json","forms-index.json","manifest.json","icon-180.png","icon-192.png","icon-512.png","icon.svg","brand-sanad-mark.svg","brand-sanad.svg","rep-logo.png"];
+const SHELL=["./","index.html","supa.js","forms.json","forms2.json","forms-index.json","manifest.json","icon-180.png","icon-192.png","icon-512.png","icon.svg","brand-sanad-mark.svg","brand-sanad.svg","rep-logo.png"];
 const CDN=["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js",
            "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"];
 /* 8.9.227: مانخزّنش صفحة ناقصة. لو التحميل اتقطع في النص، الكاش بيفضل شايل نص ملف
@@ -42,7 +42,7 @@ self.addEventListener("fetch",e=>{const r=e.request;const u=new URL(r.url);if(r.
     return;
   }
   /* النماذج الرسمية وخلفياتها: اعرض النسخة المخزنة فوراً وحدّثها بالخلفية */
-  if(/\/(?:forms-index\.json|form-specs\/[^/]+\.json|f-[^/]+\.(?:jpg|png))$/i.test(u.pathname)){
+  if(/\/(?:forms-index\.json|form-specs\/[^/]+\.json|f-[^/]+\.(?:jpg|png)|forms\/[^/]+\.(?:jpg|png))$/i.test(u.pathname)){
     const update=caches.open(C).then(c=>fetch(r).then(async res=>{if(res.ok)await c.put(r,res.clone());return res}).catch(()=>null));
     e.waitUntil(update.then(()=>{}));
     e.respondWith(caches.match(r).then(hit=>hit||update).then(res=>res||Response.error()));
