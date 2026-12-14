@@ -768,7 +768,7 @@ details.more .morebox .btn{width:100%;justify-content:flex-start}
       <div class="bar">
         <div class="brand">
           <div class="mark" aria-hidden="true"><img src="brand-sanad-mark.svg" alt=""></div>
-          <div class="brand-copy"><h1>منظومة السلامة</h1><small id="projectName">HSE · جاري التحميل</small><a class="brand-byline" href="https://wa.me/201287835280" target="_blank" rel="noopener">تصميم وتطوير سَنَد الرقمية</a></div>
+          <div class="brand-copy"><h1>منظومة السلامة</h1><small id="projectName">HSE · جاري التحميل</small><a class="brand-byline" href="https://wa.me/201055114026" target="_blank" rel="noopener">تصميم وتطوير سَنَد الرقمية</a></div>
         </div>
         <div style="display:flex;align-items:center;gap:6px">
           <div class="sync" id="sync"><span class="dot"></span><span>بيتصل…</span></div>
@@ -805,7 +805,7 @@ details.more .morebox .btn{width:100%;justify-content:flex-start}
   <footer class="wrap brand-footer" aria-label="مصمم المنظومة">
     <img class="brand-footer-mark" src="brand-sanad-mark.svg" alt="">
     <div class="brand-footer-copy"><strong>سَنَد الرقمية <span dir="ltr">SANAD Digital</span></strong><small>تصميم وتطوير منصات وتطبيقات ويب</small></div>
-    <a class="brand-contact" href="https://wa.me/201287835280" target="_blank" rel="noopener" aria-label="تواصل مع سَنَد الرقمية عبر واتساب على الرقم 01287835280"><span class="brand-contact-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20l1.4-4A8 8 0 1 1 8 18.4L4 20z"/><path d="M9 8.5c.5 2.8 2.2 4.6 5 5.2l1.2-1.2 2 .9-.5 2c-4 .6-8.4-3.7-8-7.3l1.8-.6 1 1.8z"/></svg></span><span>تواصل عبر واتساب</span><b dir="ltr">01287835280</b></a>
+    <a class="brand-contact" href="https://wa.me/201055114026" target="_blank" rel="noopener" aria-label="الدعم الفني عبر واتساب" title="الدعم الفني عبر واتساب"><span class="brand-contact-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20l1.4-4A8 8 0 1 1 8 18.4L4 20z"/><path d="M9 8.5c.5 2.8 2.2 4.6 5 5.2l1.2-1.2 2 .9-.5 2c-4 .6-8.4-3.7-8-7.3l1.8-.6 1 1.8z"/></svg></span></a>
   </footer>
 </div>
 <div id="overlayRoot"></div>
@@ -4020,7 +4020,7 @@ VIEWS.settings = {
     const dis=canDelete?"":"disabled";
     $("setBody").innerHTML=`${!canDelete?`<div class="banner">الإعدادات بيعدّلها صاحب المنظومة أو الـ Editor بس.</div>`:""}
     <form id="setForm" class="grid g2">
-      <div class="card"><h3>المشروع</h3>${f("اسم المشروع / الموقع","project",{value:s.project||"",attrs:dis})}<div style="margin-top:10px">${f("رقم المشروع","projectNo",{value:s.projectNo||"",attrs:dis+' placeholder="زي ما هو في العقد — بيتطبع في النماذج"'})}</div><div style="margin-top:10px">${f("لينك المنظومة (اللي بيتبعت للمستخدمين)","appUrl",{value:s.webUrl||APP_URL_DEFAULT,attrs:dis+' dir="ltr"'})}</div></div>
+      <div class="card"><h3>المشروع</h3>${f("اسم المشروع / الموقع","project",{value:s.project||"",attrs:"readonly aria-readonly=\"true\" title=\"اسم المشروع ثابت ولا يمكن تغييره\""})}<div style="margin-top:10px">${f("رقم المشروع","projectNo",{value:s.projectNo||"",attrs:dis+' placeholder="زي ما هو في العقد — بيتطبع في النماذج"'})}</div><div style="margin-top:10px">${f("لينك المنظومة (اللي بيتبعت للمستخدمين)","appUrl",{value:s.webUrl||APP_URL_DEFAULT,attrs:dis+' dir="ltr"'})}</div></div>
       <div class="card"><h3>بداية ترقيم التصاريح</h3><p class="muted" style="margin-top:0;font-size:13px">الرقم الجاي لكل نوع، عشان الترقيم يكمّل من الإكسيل القديم. لو فيه تصاريح بأرقام أكبر، الرقم بيكمّل بعدها لوحده.</p>
         <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">${Object.entries(PTW_TYPES).map(([k,v])=>f(v.ar+` (${k})`,"ser_"+k,{type:"number",value:s.serials?.[k]||1,attrs:'min="1" '+dis})).join("")}</div></div>
       <div class="card"><h3>أهداف KPI الشهرية لكل موظف سلامة</h3><div class="grid" style="gap:10px">${KPIS.map(k=>f(k.ar,"tg_"+k.k,{type:"number",value:T[k.k],attrs:'min="0" '+dis})).join("")}</div></div>
@@ -6002,7 +6002,7 @@ VIEWS.office={
     <div class="card" style="margin-top:14px"><h3><span class="grow">🗂 ملف مكتب السلامة</span>${ed?`<label class="btn sm" style="cursor:pointer">رفع ملفات كتير<input type="file" multiple accept="application/pdf,image/*" style="display:none" onchange="offBulk(this)"></label>`:""}</h3>
       ${ds.length?Object.entries(OFF_CATS).filter(([k])=>byCat[k]).map(([k,l])=>`<h3 style="font-size:14px;margin:14px 0 2px;color:var(--muted)">${l} (${byCat[k].length})</h3><div>${byCat[k].sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(offDocRow).join("")}</div>`).join(""):emptyState("لسه مفيش مستندات","ارفع قرار تشكيل اللجنة، كشوف الأعضاء والشهادات، عقود المخلفات، والإحصائيات اللي اتسلمت قبل كده. ينفع PDF أو صور.")}
       <div id="offMsg" class="muted" style="font-size:13px;margin-top:6px"></div></div>
-    ${ed?`<details class="sec" style="margin-top:14px"><summary>بيانات المنشأة (بتظهر في النماذج والتقرير)</summary><div class="in"><form id="estabForm" class="form">${Object.entries({name:"اسم المنشأة",site:"الموقع",ins:"الرقم التأميني",addr:"العنوان (نموذج 3)",addr2:"العنوان (نموذج 4)",activity:"النشاط",kind:"نوع النشاط",tel:"التليفون",region:"اسم المنطقة",siteName:"اسم الموقع / المشروع",siteCode:"كود الموقع",start:"سنة بداية المشروع",end:"سنة النهاية المتوقعة",preparerJob:"وظيفة المُعد",approver:"المعتمد (التقرير الشهري)",approverJob:"وظيفة المعتمد"}).map(([k,l])=>f(l,"es_"+k,{value:estab()[k]||""})).join("")}<div class="full"><button class="btn primary keep" type="submit">حفظ</button></div></form></div></details>`:""}`;
+    ${ed?`<details class="sec" style="margin-top:14px"><summary>بيانات المنشأة (بتظهر في النماذج والتقرير)</summary><div class="in"><form id="estabForm" class="form">${Object.entries({name:"اسم المنشأة",site:"الموقع",ins:"الرقم التأميني",addr:"العنوان (نموذج 3)",addr2:"العنوان (نموذج 4)",activity:"النشاط",kind:"نوع النشاط",tel:"التليفون",region:"اسم المنطقة",siteName:"اسم الموقع / المشروع",siteCode:"كود الموقع",start:"سنة بداية المشروع",end:"سنة النهاية المتوقعة",preparerJob:"وظيفة المُعد",approver:"المعتمد (التقرير الشهري)",approverJob:"وظيفة المعتمد"}).map(([k,l])=>f(l,"es_"+k,{value:estab()[k]||"",attrs:["site","siteName","siteCode"].includes(k)?"readonly aria-readonly=\"true\" title=\"بيانات الموقع ثابتة\"":""})).join("")}<div class="full"><button class="btn primary keep" type="submit">حفظ</button></div></form></div></details>`:""}`;
     const ef=$("estabForm");if(ef)ef.onsubmit=async e=>{e.preventDefault();const fd=Object.fromEntries(new FormData(ef).entries());const es={};for(const k of Object.keys(ESTAB_DEF))if(fd["es_"+k]!==undefined)es[k]=fd["es_"+k].trim();await write(()=>db.doc("office/cfg").set({...offCfg(),kind:"cfg",estab:es}),"اتحفظت")};
   }
 };
@@ -6398,7 +6398,7 @@ VIEWS.matreq={
     const low=S.items.filter(i=>num(i.min)>0&&balance(i.id)<=num(i.min));
     $("mrBody").innerHTML=`<div class="grid g4" style="margin-bottom:12px"><button type="button" class="card tile eq-filter-tile${pend.length?" alert":""}" aria-pressed="${ui.mrF==="new"}" data-mf="new"><span class="lbl">مستني الاعتماد</span><b class="val">${pend.length}</b></button><button type="button" class="card tile eq-filter-tile" aria-pressed="${ui.mrF==="approved"}" data-mf="approved"><span class="lbl">معتمد ومستني الصرف</span><b class="val">${toIssue.length}</b></button><button type="button" class="card tile eq-filter-tile" aria-pressed="${ui.mrF==="issued"}" data-mf="issued"><span class="lbl">اتصرف الشهر ده</span><b class="val">${vis.filter(r=>r.status==="issued"&&(r.issuedAt||"").startsWith(thisMonth())).length}</b></button><div class="card tile ${low.length?"alert":""}"><span class="lbl">أصناف تحت الحد</span><b class="val">${low.length}</b>${low.length&&(ap||is)?`<button class="btn sm" style="margin-top:6px" onclick="mrForm(null,'low')">اعمل طلب توريد بيهم</button>`:""}</div></div>
     <div class="filters">${[["open","المفتوح"],["new","مستني الاعتماد"],["approved","معتمد"],["issued","اتصرف"],["mine","طلباتي"],["all","الكل"]].map(([k,l])=>`<button class="chipbtn" data-mf="${k}" aria-pressed="${ui.mrF===k}">${l}</button>`).join("")}</div>
-    ${L.length?`<div class="tbl"><table><thead><tr><th>رقم</th><th>التاريخ</th><th>النوع</th><th>الطالب / الموقع</th><th>الأصناف</th><th>الحالة</th><th></th></tr></thead><tbody>${L.map(r=>`<tr><td><span class="num">MR-${r.serial}</span>${r.urgent?' <span class="pill p-canc">عاجل</span>':""}</td><td class="n">${fmtDate(r.date)}</td><td>${MR_KIND[r.kind]||""}</td><td>${esc(r.reqName||"")}${r.site?`<div class="muted" style="font-size:12px">${esc(r.site)}</div>`:""}</td>
+    ${L.length?`<div class="tbl"><table><thead><tr><th>رقم</th><th>التاريخ</th><th>النوع</th><th>الطالب / الموقع</th><th>الأصناف</th><th>الحالة</th><th></th></tr></thead><tbody>${L.map(r=>`<tr><td><span class="num">${r.serial}</span>${r.urgent?' <span class="pill p-canc">عاجل</span>':""}</td><td class="n">${fmtDate(r.date)}</td><td>${MR_KIND[r.kind]||""}</td><td>${esc(r.reqName||"")}${r.site?`<div class="muted" style="font-size:12px">${esc(r.site)}</div>`:""}</td>
       <td style="font-size:13px;min-width:180px">${(r.lines||[]).slice(0,4).map(l=>`${esc(l.name)} × <b>${num(l.qty)}</b> ${esc(l.unit||"")}`).join("<br>")}${(r.lines||[]).length>4?`<br><span class="muted">و${r.lines.length-4} كمان</span>`:""}</td><td>${`<span class="pill ${MR_ST[r.status]?.[1]||""}">${MR_ST[r.status]?.[0]||r.status}</span>`}${apPill(r)}</td>
       <td><div class="row-actions" style="flex-wrap:wrap">${r.status==="new"&&ap?`<button class="btn sm ok" onclick="mrDecide('${r.id}',true)">اعتماد</button><button class="btn ghost sm danger" onclick="mrDecide('${r.id}',false)">رفض</button>`:""}${r.status==="approved"&&is?`<button class="btn sm primary" onclick="mrIssue('${r.id}')">اتصرف</button>`:""}<button class="btn ghost sm" onclick="mrView('${r.id}')">👁 عرض</button>${(r.status==="new"&&mine(r))||ap?`<button class="btn ghost sm" onclick="mrForm('${r.id}')">تعديل</button>`:""}${canDelete?`<button class="btn ghost sm danger" onclick="mrDel('${r.id}')">مسح</button>`:""}</div></td></tr>`).join("")}</tbody></table></div>`:`<div class="card">${emptyState("مفيش طلبات هنا","اعمل طلب بالمهمات أو الخامات اللي محتاجها، وهيوصل للسلامة تعتمده وبعدين المخزن يصرفه.",`<button class="btn primary sm" onclick="mrForm()">+ طلب جديد</button>`)}</div>`}`;
     $("mrBody").querySelectorAll("[data-mf]").forEach(b=>b.onclick=()=>{ui.mrF=b.dataset.mf;this.fill()});
@@ -6410,8 +6410,8 @@ function mrForm(id,preset){
   if(preset==="low")lines=S.items.filter(i=>num(i.min)>0&&balance(i.id)<=num(i.min)).map(i=>({itemId:i.id,name:i.name,code:i.code||"",unit:i.unit||"",qty:Math.max(1,num(i.min)*2-balance(i.id))}));
   if(!lines.length)lines=[{}];
   const lineHTML=(l,i)=>`<tr><td><input name="ln${i}_name" list="itemList" autocomplete="off" value="${esc(l.name||"")}" placeholder="اسم الصنف أو كوده"></td><td><input class="mini" inputmode="decimal" name="ln${i}_qty" value="${esc(l.qty||"")}"></td><td><input class="mini" name="ln${i}_unit" value="${esc(l.unit||"")}" placeholder="قطعة"></td><td><input name="ln${i}_spec" value="${esc(l.spec||"")}" placeholder="المواصفات (اختياري)"></td><td><button type="button" class="btn ghost sm" data-rm="${i}" aria-label="شيل">✕</button></td></tr>`;
-  openSheet(id?`تعديل طلب MR-${r.serial}`:"طلب احتياج مهمات وخامات",`<div class="form">
-    ${f("رقم الطلب (MR-)","serial",{value:String(id?r.serial:nextMR()),attrs:'inputmode="numeric" autocomplete="off" placeholder="مثلاً 5"',req:true})}
+  openSheet(id?`تعديل طلب ${r.serial}`:"طلب احتياج مهمات وخامات",`<div class="form">
+    ${f("رقم الطلب","serial",{value:String(id?r.serial:nextMR()),attrs:'inputmode="numeric" autocomplete="off" placeholder="مثلاً 5"',req:true})}
     ${f("نوع الطلب","kind",{value:r.kind,opts:Object.entries(MR_KIND)})}${f("التاريخ","date",{type:"date",value:r.date||today()})}
     ${f("نوع التوريدات","supplyType",{value:r.supplyType||"cons",opts:MR_SUPPLY})}${f("تاريخ التوريد المطلوب","needDate",{type:"date",value:r.needDate||""})}
     ${f("الموقع / مكان الاستخدام","site",{value:r.site||"",attrs:'placeholder="مثلاً: عمارة 7 / فريق السقالات"'})}${f("الأولوية","urgent",{value:r.urgent?"1":"0",opts:[["0","عادي"],["1","عاجل"]]})}
@@ -6424,13 +6424,13 @@ function mrForm(id,preset){
     const L=[];for(let i=0;i<200;i++){if(fd[`ln${i}_name`]===undefined)continue;const nm=fd[`ln${i}_name`].trim();if(!nm)continue;const it=resolveItem(nm);const q=num(fd[`ln${i}_qty`]);if(q<=0)return `اكتب كمية «${nm}»`;L.push({itemId:it?.id||"",name:it?.name||nm,code:it?.code||"",unit:(fd[`ln${i}_unit`]||it?.unit||"").trim(),spec:(fd[`ln${i}_spec`]||"").trim(),qty:q})}
     if(!L.length)return "اكتب صنف واحد على الأقل";
     const sn=parseInt(String(fd.serial||"").replace(/\D/g,""),10);if(!sn||sn<1)return "اكتب رقم الطلب (أرقام فقط)";
-    if(S.matreq.some(x=>x.id!==id&&num(x.serial)===sn))return `الرقم MR-${sn} مستخدم في طلب تاني، اختار رقم مختلف`;
+    if(S.matreq.some(x=>x.id!==id&&num(x.serial)===sn))return `الرقم ${sn} مستخدم في طلب تاني، اختار رقم مختلف`;
     const data={serial:sn,kind:fd.kind,supplyType:fd.supplyType||"cons",needDate:fd.needDate||"",date:fd.date||today(),site:(fd.site||"").trim(),urgent:fd.urgent==="1",note:(fd.note||"").trim(),lines:L,
       projectNo:(fd.projectNo||"").trim(),showBal:fd.showBal!=="0",storeSign:fd.storeSign==="1",updatedAt:Date.now()};
     if(id){const ok=await write(()=>upsert("matreq",id,data),"اتحفظ");return ok?null:"الحفظ فشل"}
     Object.assign(data,{status:"new",reqName:myEmpName(),reqEmpId:myEmpId()||"",createdBy:ME.id,createdAt:Date.now()});
-    const ok=await write(()=>db.collection("matreq").add(data),`اتبعت الطلب MR-${data.serial}`);
-    if(ok&&!mrCanApprove())setTimeout(()=>notifySheet("بلّغ السلامة بالطلب",hseProfiles().map(s=>({name:profName(s),phone:emp(s.emp_id)?.phone})),`📦 طلب احتياج مهمات MR-${data.serial} من ${data.reqName}\n${data.lines.map(l=>`- ${l.name} × ${l.qty} ${l.unit}`).join("\n")}\n\nافتح المنظومة: ${appUrl()}`),400);
+    const ok=await write(()=>db.collection("matreq").add(data),`اتبعت الطلب ${data.serial}`);
+    if(ok&&!mrCanApprove())setTimeout(()=>notifySheet("بلّغ السلامة بالطلب",hseProfiles().map(s=>({name:profName(s),phone:emp(s.emp_id)?.phone})),`📦 طلب احتياج مهمات ${data.serial} من ${data.reqName}\n${data.lines.map(l=>`- ${l.name} × ${l.qty} ${l.unit}`).join("\n")}\n\nافتح المنظومة: ${appUrl()}`),400);
     return ok?null:"الحفظ فشل"},id?"حفظ":"إرسال الطلب");
   let n=lines.length;const tb=$("mrLines");
   $("mrAdd").onclick=()=>{tb.insertAdjacentHTML("beforeend",lineHTML({},n++))};
@@ -6438,13 +6438,13 @@ function mrForm(id,preset){
   tb.addEventListener("input",e=>{const inp=e.target.closest("[name$=_name]");if(!inp)return;const it=resolveItem(inp.value);$("mrBal").textContent=it?`${it.name}: الرصيد في المخزن ${balance(it.id)} ${it.unit||""}`:"";const u=inp.closest("tr").querySelector("[name$=_unit]");if(it&&u&&!u.value)u.value=it.unit||""});
 }
 async function mrDecide(id,yes){const r=S.matreq.find(x=>x.id===id);if(!r)return;const me=myEmpName();const signature=yes?await mySig():"";if(yes&&!signature){toast("ضيف توقيعك الأول من ملفك الشخصي");sigEditor();return}
-  openSheet(yes?`اعتماد الطلب MR-${r.serial}`:`رفض الطلب MR-${r.serial}`,`<p style="margin-top:0">${(r.lines||[]).map(l=>`${esc(l.name)} × <b>${num(l.qty)}</b> ${esc(l.unit||"")}`).join("<br>")}</p><div class="form">${f(yes?"ملاحظة (اختياري)":"سبب الرفض","note",{type:"textarea",full:true,req:!yes})}</div>${yes?'<p class="muted" style="font-size:13px">الطلب هيتعتمد بتوقيعك ويظهر في الطباعة.</p>':""}`,async fd=>{
+  openSheet(yes?`اعتماد الطلب ${r.serial}`:`رفض الطلب ${r.serial}`,`<p style="margin-top:0">${(r.lines||[]).map(l=>`${esc(l.name)} × <b>${num(l.qty)}</b> ${esc(l.unit||"")}`).join("<br>")}</p><div class="form">${f(yes?"ملاحظة (اختياري)":"سبب الرفض","note",{type:"textarea",full:true,req:!yes})}</div>${yes?'<p class="muted" style="font-size:13px">الطلب هيتعتمد بتوقيعك ويظهر في الطباعة.</p>':""}`,async fd=>{
     if(!yes&&!fd.note.trim())return "اكتب السبب";
     const d=yes?{status:"approved",apNote:(fd.note||"").trim(),apName:me,apAt:Date.now(),approved:{by:ME.id,at:Date.now(),name:myEmpName(),signature}}:{status:"rejected",rejNote:fd.note.trim(),rejName:me,rejAt:Date.now()};
     return (await write(()=>upsert("matreq",id,d),yes?"اتعتمد ✔":"اترفض"))?null:"الحفظ فشل"},yes?"اعتماد":"رفض")}
 function mrIssue(id){const r=S.matreq.find(x=>x.id===id);if(!r)return;
-  openSheet(`صرف / توريد MR-${r.serial}`,`<p style="margin-top:0">${(r.lines||[]).map(l=>`${esc(l.name)} × <b>${num(l.qty)}</b> ${esc(l.unit||"")}${l.itemId?` <span class="muted">(الرصيد ${balance(l.itemId)})</span>`:""}`).join("<br>")}</p><div class="form">${f("التاريخ","date",{type:"date",value:today()})}${f("رقم إذن الصرف / الفاتورة","ref",{})}${f("ملاحظات","note",{full:true})}${r.kind==="supply"?f("ضيف الكميات لرصيد المخزن","addStock",{opts:[["1","أيوه، سجّل استلام للأصناف المعروفة"],["0","لأ"]]}):""}</div>`,async fd=>{
-    const ok=await write(async()=>{if(r.kind==="supply"&&fd.addStock==="1"){for(const l of r.lines||[])if(l.itemId)await db.collection("ppe_moves").add({type:"receipt",itemId:l.itemId,qty:num(l.qty),date:fd.date||today(),note:`توريد طلب MR-${r.serial}${fd.ref?" · "+fd.ref:""}`,createdAt:Date.now()})}
+  openSheet(`صرف / توريد ${r.serial}`,`<p style="margin-top:0">${(r.lines||[]).map(l=>`${esc(l.name)} × <b>${num(l.qty)}</b> ${esc(l.unit||"")}${l.itemId?` <span class="muted">(الرصيد ${balance(l.itemId)})</span>`:""}`).join("<br>")}</p><div class="form">${f("التاريخ","date",{type:"date",value:today()})}${f("رقم إذن الصرف / الفاتورة","ref",{})}${f("ملاحظات","note",{full:true})}${r.kind==="supply"?f("ضيف الكميات لرصيد المخزن","addStock",{opts:[["1","أيوه، سجّل استلام للأصناف المعروفة"],["0","لأ"]]}):""}</div>`,async fd=>{
+    const ok=await write(async()=>{if(r.kind==="supply"&&fd.addStock==="1"){for(const l of r.lines||[])if(l.itemId)await db.collection("ppe_moves").add({type:"receipt",itemId:l.itemId,qty:num(l.qty),date:fd.date||today(),note:`توريد طلب ${r.serial}${fd.ref?" · "+fd.ref:""}`,createdAt:Date.now()})}
       await upsert("matreq",id,{status:"issued",issuedAt:fd.date||today(),issueRef:(fd.ref||"").trim(),issueNote:(fd.note||"").trim(),issuedBy:myEmpName()})},"اتسجل ✔");return ok?null:"الحفظ فشل"},"تأكيد")}
 function mrDel(id){confirmSheet("مسح الطلب","الطلب هيتمسح نهائياً.",()=>write(()=>remove("matreq",id),"اتمسح"))}
 async function mrView(id){const r=S.matreq.find(x=>x.id===id);if(!r)return;await sigData();const E=estab();const sig=await sigBox(r.approved);const personalSig=await mySig();
@@ -6480,7 +6480,7 @@ async function mrView(id){const r=S.matreq.find(x=>x.id===id);if(!r)return;await
   SL.forEach((c,i)=>{const p=dp(dts[i]);if(!p)return;const y0=517.7/K,y1=538.2/K;
     o+=T((c[0]+3.5)/K,y0,(c[3]-3)/K,y1,p.d,9)+T((c[1]+3.5)/K,y0,c[0]/K,y1,p.m,9)+T((c[2]+4)/K,y0,c[1]/K,y1,p.y,9)});
   const html=`<div class="dpage land mrs" style="position:relative;padding:0"><style>.mrs .sigimg,.mrs img{max-height:6.4mm;max-width:44mm;display:block;margin:0 auto}</style><img src="f-MR.jpg" alt="" style="position:absolute;inset:0;width:100%;height:100%;max-height:none;max-width:none;margin:0">${o}</div>`;
-  const V=openViewer(`طلب احتياج MR-${r.serial}`,{filename:`طلب احتياج MR-${r.serial}.pdf`,extra:(personalSig&&r.status!=="rejected"&&!r.approved?`<button class="btn sign" data-extra onclick="mrSign('${r.id}')">✍ اعتماد بتوقيعي</button>`:"")+(!isLeaderName(myEmpName())&&myNameIn([r.reqName,r.issuedBy])?(r.signs?.[ME.id]?`<button class="btn" data-extra onclick="unsignDoc('matreq','${r.id}',()=>mrView('${r.id}'))">إلغاء توقيعي</button>`:`<button class="btn sign" data-extra onclick="signDoc('matreq','${r.id}',{reopen:()=>mrView('${r.id}')})">✍ توقيعي</button>`):"")});V.setHtml(html)}
+  const V=openViewer(`طلب احتياج ${r.serial}`,{filename:`طلب احتياج ${r.serial}.pdf`,extra:(personalSig&&r.status!=="rejected"&&!r.approved?`<button class="btn sign" data-extra onclick="mrSign('${r.id}')">✍ اعتماد بتوقيعي</button>`:"")+(!isLeaderName(myEmpName())&&myNameIn([r.reqName,r.issuedBy])?(r.signs?.[ME.id]?`<button class="btn" data-extra onclick="unsignDoc('matreq','${r.id}',()=>mrView('${r.id}'))">إلغاء توقيعي</button>`:`<button class="btn sign" data-extra onclick="signDoc('matreq','${r.id}',{reopen:()=>mrView('${r.id}')})">✍ توقيعي</button>`):"")});V.setHtml(html)}
 async function mrSign(id){const r=S.matreq.find(x=>x.id===id);const signature=await mySig();if(!signature){toast("ضيف توقيعك الأول من ملفك الشخصي");return}const d={approved:{by:ME.id,at:Date.now(),name:myEmpName(),signature}};if(r.status==="new")Object.assign(d,{status:"approved",apName:myEmpName(),apAt:Date.now()});if(await write(()=>upsert("matreq",id,d),"اتعتمد ✔"))setTimeout(()=>mrView(id),300)}
 async function personSig(r,name){const s=signsOf(r).find(x=>name&&normName(x.name)===normName(name));if(!s)return "";const mine=s.signature||(s.uid===ME.id?await mySig():"");return mine?`<img class="sigimg" src="${mine}" alt="توقيع ${esc(s.name||"")}">`:""}
 
@@ -6824,7 +6824,7 @@ function moreSheet(){const al=allowedTabs()||["dash"],groups=[{title:"العمل
 function installRow(){if(matchMedia("(display-mode: standalone)").matches)return "";if(window._installEvt)return `<button type="button" class="li" style="background:none;border:0;font:inherit;color:inherit;cursor:pointer;width:100%;text-align:right" onclick="installApp()">📲 ثبّت المنظومة كتطبيق على الموبايل</button>`;
   if(/iphone|ipad|ipod/i.test(navigator.userAgent))return `<div class="li"><div class="grow"><div class="t">📲 تثبيتها كتطبيق على الآيفون</div><div class="s">من Safari اضغط زرار المشاركة ⬆️ وبعدين «Add to Home Screen».</div></div></div>`;
   return `<div class="li"><div class="grow"><div class="t">📲 تثبيتها كتطبيق</div><div class="s">من قايمة المتصفح ⋮ اختار «Install app» أو «Add to Home screen».</div></div></div>`}
-window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();window._installEvt=e;try{instMount()}catch(x){}if(tab==="dash")refresh()});
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();window._installEvt=e;try{instMount();installFabMount()}catch(x){}if(tab==="dash")refresh()});
 async function installApp(){const e=window._installEvt;if(!e)return;e.prompt();try{await e.userChoice}catch(x){}window._installEvt=null;$("overlayRoot").innerHTML="";refresh()}
 /* ===== 8.9.250: بانر التثبيت =====
    التثبيت كان سطر مدفون جوه «المزيد» فمحدش كان بيلاقيه. دلوقتي بانر فوق الصفحة
@@ -6834,7 +6834,15 @@ const INST_KEY="hse_inst_hide";
 function instStandalone(){try{return (window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true}catch(e){return false}}
 function instHidden(){try{const v=+(localStorage.getItem(INST_KEY)||0);return !!v&&Date.now()<v}catch(e){return false}}
 function instDismiss(){try{localStorage.setItem(INST_KEY,String(Date.now()+14*864e5))}catch(e){}instMount()}
+function installFabMount(){
+  try{
+    if(instStandalone()){document.getElementById("installFab")?.remove();return}
+    let b=document.getElementById("installFab");
+    if(!b){b=document.createElement("button");b.id="installFab";b.type="button";b.setAttribute("aria-label","تثبيت التطبيق");b.title="تثبيت التطبيق";b.textContent="⬇";b.style.cssText="position:fixed;inset-inline-end:18px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:9997;width:54px;height:54px;border:0;border-radius:50%;background:#168A59;color:#fff;font:700 25px/1 system-ui;box-shadow:0 5px 18px rgba(0,0,0,.24);cursor:pointer";b.onclick=()=>{if(window._installEvt)installApp();else openSheet("تثبيت المنظومة","<p>من قائمة المتصفح ⋮ اختار «تثبيت التطبيق» أو «Add to Home screen». على الآيفون افتح من Safari واضغط مشاركة ثم «Add to Home Screen».</p>",async()=>null,"فهمت")};document.body.appendChild(b)}
+  }catch(e){}
+}
 function instMount(){
+  installFabMount();
   try{
     const m=document.getElementById("main");if(!m)return;
     const old=document.getElementById("instCard");if(old)old.remove();
@@ -6860,7 +6868,7 @@ function instMount(){
   }catch(e){}
 }
 /* بعد التثبيت التبويب الأصلي بيفضل متصفح عادي — فالبانر كان هيفضل يزنّ. نقفله سنة. */
-window.addEventListener("appinstalled",()=>{try{localStorage.setItem(INST_KEY,String(Date.now()+365*864e5))}catch(e){}window._installEvt=null;instMount()});
+window.addEventListener("appinstalled",()=>{try{localStorage.setItem(INST_KEY,String(Date.now()+365*864e5))}catch(e){}window._installEvt=null;instMount();installFabMount()});
 {const _r=refresh;refresh=function(){const r=_r.apply(this,arguments);setTimeout(instMount,0);return r};
  const _s=show;show=function(){const r=_s.apply(this,arguments);setTimeout(instMount,0);return r};}
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
@@ -14616,8 +14624,7 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
     loadSiteMem();
     if(L.length<2 && !can("sys.admin"))return;
     host.insertAdjacentHTML("afterend",
-      `<button type="button" id="siteChip" class="chipbtn" style="margin-inline-start:8px;font-size:12px;padding:2px 10px"
-         onclick="siteSwitchSheet()" title="تبديل الموقع">🏗️ ${(siteName(curSite())||"").replace(/</g,"&lt;")} ▾</button>`);
+      `<span id="siteChip" class="chipbtn" aria-label="الموقع الحالي المثبت" title="الموقع الحالي المثبت" style="margin-inline-start:8px;font-size:12px;padding:2px 10px;cursor:default;pointer-events:none">📍 ${(siteName(curSite())||"").replace(/</g,"&lt;")}</span>`);
   }
 
   window.siteSwitchSheet=async function(){
