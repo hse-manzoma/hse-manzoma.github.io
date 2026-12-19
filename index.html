@@ -3784,7 +3784,35 @@ function kpiSources(empId,month){
   const addInsp=(key,row)=>{if(_ik.has(key))return;_ik.add(key);o.inspection.push(row)};
   for(const r of S.records){if(!(r.date||"").startsWith(month))continue;
     if(CHECKLIST_FORMS.includes(r.form)&&((by(r,"officer")&&signedByMe(r))||reviewedBy(r)))o.inspection.push({type:"form",id:r.id,date:r.date,label:`${r.form} · ${r.f?.place||r.f?.location||"قائمة تفتيش"}`,who:reviewedBy(r)?(profName(profOf((r.review||r.approved).by))||e?.name||""):(r.f?.officer||e?.name||""),role:reviewedBy(r)?"المعتمد":"الفاحص"});
-    if(r.form==="F-HSE-07-03"){const participants=[];const addParticipant=(field,role)=>{if(by(r,field)&&!participants.some(p=>p.empId===empId))participants.push({empId,name:r.f?.[field]||e?.name||"",role})};addParticipant("reporter","المبلّغ");addParticipant("sig1","مشرف السلامة");addParticipant("sig2","مشرف أول السلامة");if(reviewedBy(r)&&!participants.length)participants.push({empId,name:profName(profOf((r.review||r.approved).by))||e?.name||"",role:"المعتمد"});for(const [i,x] of (r.rows||[]).entries()){for(const participant of participants){if(x?.kind==="USC")o.unsafeCond.push({type:"form",id:r.id,date:r.date,label:`F-HSE-07-03 · ${x.desc||x.description||x.place||"ظرف غير آمن"}`,who:participant.name,role:participant.role,part:i+1});else if(x?.kind==="USA")o.unsafeActs.push({type:"form",id:r.id,date:r.date,label:`F-HSE-07-03 · ${x.desc||x.description||x.place||"تصرف غير آمن"}`,who:participant.name,role:participant.role,part:i+1});if(x&&(x.kind==="USC"||x.kind==="USA"))addCorrection(r,`F-HSE-07-03 · ${x.desc||x.description||x.place||"إجراء تصحيحي"}`,x.action,"","",true,participant.name,participant.role)}}}
+    if(r.form==="F-HSE-07-03"){
+      const participants=[];
+      const addParticipant=(field,role)=>{
+        if(by(r,field)&&!participants.some(p=>p.empId===empId))
+          participants.push({empId,name:r.f?.[field]||e?.name||"",role});
+      };
+      addParticipant("reporter","المبلّغ");
+      addParticipant("sig1","مشرف السلامة");
+      addParticipant("sig2","مشرف أول السلامة");
+      if(reviewedBy(r)&&!participants.length)
+        participants.push({empId,name:profName(profOf((r.review||r.approved).by))||e?.name||"",role:"المعتمد"});
+      const rows=r.rows||[];
+      const linkedActions=(S.actions||[]).filter(a=>String(a.recId||"")===String(r.id));
+      const hasCorrective=rows.some(x=>(x?.kind==="USC"||x?.kind==="USA")&&!!correctionText(x.action))||linkedActions.length>0;
+      for(const [i,x] of rows.entries()){
+        if(!x||(x.kind!=="USC"&&x.kind!=="USA"))continue;
+        for(const participant of participants){
+          const label=`F-HSE-07-03 · ${x.desc||x.description||x.place||(x.kind==="USC"?"ظرف غير آمن":"تصرف غير آمن")}`;
+          if(x.kind==="USC")o.unsafeCond.push({type:"form",id:r.id,date:r.date,label,who:participant.name,role:participant.role,part:i+1});
+          else o.unsafeActs.push({type:"form",id:r.id,date:r.date,label,who:participant.name,role:participant.role,part:i+1});
+        }
+      }
+      /* إجراء تصحيحي واحد كحد أقصى لكل موظف عن نموذج الملاحظة الأصلي،
+         حتى لو احتوى النموذج على عدة صفوف أو ارتبط به أكثر من إجراء متابعة. */
+      if(hasCorrective&&participants.length){
+        const participant=participants[0];
+        addCorrection(r,"إجراء تصحيحي مرتبط بنموذج F-HSE-07-03","linked","", "",true,participant.name,participant.role);
+      }
+    }
     if(r.form==="F-HSE-07-01"&&((by(r,"writer","officer")&&signedByMe(r))||reviewedBy(r)))o.unsafeActs.push({type:"form",id:r.id,date:r.date,label:`F-HSE-07-01 · ${r.f?.desc||r.f?.action||"مخالفة"}`,who:reviewedBy(r)?(profName(profOf((r.review||r.approved).by))||e?.name||""):(r.f?.writer||r.f?.officer||e?.name||""),role:reviewedBy(r)?"المعتمد":"المحرر"});
     if((r.form==="F-HSE-24-02"&&((by(r,"trainer")&&signedByMe(r))||reviewedBy(r)))||(r.form==="F-HSE-24-01"&&((by(r,"lecturer")&&signedByMe(r))||reviewedBy(r))))o.tbt.push({type:"form",id:r.id,date:r.date,label:`${r.form} · ${r.f?.title||r.f?.topic||"محاضرة توعية"}`,who:reviewedBy(r)?(profName(profOf((r.review||r.approved).by))||e?.name||""):(r.f?.trainer||r.f?.lecturer||e?.name||""),role:reviewedBy(r)?"المعتمد":"المحاضر"});}
   for(const q of S.equipment)if(!(q.kind==="ext"&&noExt))for(const [hi,h] of (q.insp||[]).entries())if((h.date||"").startsWith(month)&&(((h.by_id===empId||normName(h.by||"")===nm)&&sigOK(h))||(h.review?.status==="approved"&&h.review.signature&&profOf(h.review.by)?.emp_id===empId)))addInsp(inspKeyEq(q,h),{type:"equipment",id:q.id,idx:hi,srcId:h.sourceInspectionId||"",date:h.date,label:`${EQ_K[q.kind]?.one||"معدة"} ${q.serial||q.code||q.name||""} · ${eqLabel(q)} · ${q.place||""}`,who:h.review?.status==="approved"&&h.review.signature&&profOf(h.review.by)?.emp_id===empId?h.review.name:(h.by||e?.name||""),role:h.review?.status==="approved"&&profOf(h.review.by)?.emp_id===empId?"المعتمد":"الفاحص",status:Object.values(h.res||{}).every(v=>v!=="nok")?"صالح":"غير صالح"});
@@ -3799,16 +3827,16 @@ function kpiSources(empId,month){
       status:num(x.bad)>0?`${num(x.bad)} غير صالحة`:"كلها صالحة"});
   }
   for(const a of S.actions)if(a.status==="closed"&&(a.closedAt||"").startsWith(month)&&(a.closedBy===empId||(a.closedUid&&profOf(a.closedUid)?.emp_id===empId))){const source=a.recId?S.records.find(r=>r.id===a.recId):null;if(!source||source.form!=="F-HSE-07-03"||!(source.rows||[]).some(x=>x&&(x.kind==="USC"||x.kind==="USA")))continue;let key=`action:${a.id}`;if(a.recId){key=`record:${a.recId}`}if(!o.corrective.some(x=>x.id===key))o.corrective.push({type:"action",id:a.id,date:a.closedAt,label:a.title||a.closeNote||"إجراء تصحيحي مغلق",who:a.closedByName||e?.name||""})}
-  /* KPI corrective: one source observation form is counted once per employee.
-     A form may contain multiple unsafe rows and multiple workflow action entries;
-     these are follow-up records, not additional original forms. */
+  /* KPI corrective: normalize by original observation form, per employee.
+     Multiple unsafe rows/actions on the same form are one KPI source, not many. */
   const correctiveBySource=new Map();
   for(const item of o.corrective){
-    let sourceId=item.type==="action"?(S.actions||[]).find(a=>a.id===item.id)?.recId:item.id;
-    if(String(sourceId||"").startsWith("record:"))sourceId=String(sourceId).slice(7);
+    const action=item.type==="action"?(S.actions||[]).find(a=>String(a.id)===String(item.id)):null;
+    let sourceId=action?.recId||item.id;
+    sourceId=String(sourceId||"");
+    if(sourceId.startsWith("record:"))sourceId=sourceId.slice(7);
     const key=sourceId||String(item.id||"");
-    if(!correctiveBySource.has(key))correctiveBySource.set(key,item);
-    else if(item.type==="action"&&correctiveBySource.get(key).type!=="action")continue;
+    if(key&&!correctiveBySource.has(key))correctiveBySource.set(key,item);
   }
   o.corrective=[...correctiveBySource.values()];
   for(const k of Object.keys(o))o[k].sort((a,b)=>(b.date||"").localeCompare(a.date||""));return o;
