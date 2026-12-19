@@ -15407,7 +15407,76 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
        :`<div class="muted" style="padding:4px 0">${V[3]}</div>`}
     </div>`;
 
-    return hero+notice+actCard+strip+resCard;
+
+    /* HSE_TODAY_SMART_LIST_V1 — أربع قوائم عمل مختصرة */
+    const meName=N(myEmpName()), myId=myEmpId();
+    const work={
+      sign:[], solve:[], action:[], inspect:[]
+    };
+    if(al.includes("ptw")) mine.forEach(p=>work.sign.push({
+      title:(p.number||"تصريح عمل")+" · "+(p.location||p.desc||""),
+      sub:"تصريح محتاج توقيعك",go:"printPermit('"+H(p.id)+"')",label:"افتح ووقّع"
+    }));
+    if(al.includes("team")) (S.leaves||[]).filter(missionNeedsMySign).forEach(l=>work.sign.push({
+      title:"مأمورية "+(l.kind==="missiong"?"مجمّعة":empName(l.empId)),
+      sub:fmtDate(l.date)+" · محتاجة توقيعك",
+      go:l.kind==="missiong"?"printMissionGroup('"+H(l.date)+"')":"printMission('"+H(l.id)+"')",
+      label:"افتح ووقّع"
+    }));
+    if(al.includes("forms")&&meName){
+      for(const r of (S.records||[])){
+        if(!r.form||r.signs?.[ME.id]?.signature)continue;
+        const keys=(SIGNER_NAME_FIELDS&&SIGNER_NAME_FIELDS[r.form])||(SIG_FIELDS&&SIG_FIELDS[r.form])||[];
+        const anchored=keys.some(k=>N(r.f?.[k]||"")===meName);
+        const already=Object.values(r.signs||{}).some(z=>N(z?.name||"")===meName);
+        if(anchored&&!already)work.sign.push({
+          title:(FORM_SPECS[r.form]?.title||r.form)+(r.serial?" · "+r.serial:""),
+          sub:"نموذج مكتوب فيه اسمك ولم توقّع عليه",
+          go:"printRecord('"+H(r.id)+"')",label:"افتح ووقّع"
+        });
+      }
+    }
+    if(al.includes("actions")){
+      R.forEach(a=>work.solve.push({
+        title:a.title||"إجراء تصحيحي",sub:(a.kind||"")+(a.place?" · "+a.place:"")+(a.due?" · الموعد "+fmtDate(a.due):""),
+        go:"actionForm('"+H(a.id)+"')",label:"افتح للحل"
+      }));
+      if(can("actions.assign"))deriveActions().filter(a=>a.status!=="closed"&&!a.dismissed&&!a.ownerId&&!a.ownerName).forEach(a=>{
+        work.action.push({title:a.title||"بند محتاج إجراء",sub:(a.kind||"")+(a.place?" · "+a.place:""),go:"actionForm('"+H(a.id)+"')",label:"حدّد إجراء"});
+      });
+      if(can("actions.assign"))(S.records||[]).filter(r=>recPending(r)>0).forEach(r=>{
+        work.action.push({title:(FORM_SPECS[r.form]?.title||r.form)+" · "+fmtDate(r.date),
+          sub:recPending(r)+" بند بدون إجراء أو إحالة",go:"printRecord('"+H(r.id)+"')",label:"استكمل الإجراء"});
+      });
+    }
+    if(al.includes("equip"))(S.equipment||[]).filter(q=>q.active!==false&&eqDue(q)).forEach(q=>{
+      work.inspect.push({title:(EQ_K[q.kind]?.one||"معدة")+" · "+(q.serial||q.code||q.name||""),
+        sub:q.place||"فحص مستحق",go:"ui.eqKind='"+H(q.kind)+"';show('equip')",label:"افتح الفحص"});
+    });
+    const wf=["sign","solve","action","inspect"].includes(ui.todayWorkF)?ui.todayWorkF:"all";
+    const cats=[
+      ["all","كل المطلوب",work.sign.length+work.solve.length+work.action.length+work.inspect.length,"📋"],
+      ["sign","محتاج توقيع",work.sign.length,"✍️"],
+      ["solve","محتاج حل",work.solve.length,"🛠️"],
+      ["action","محتاج إجراء",work.action.length,"⚠️"],
+      ["inspect","محتاج فحص",work.inspect.length,"🔎"]
+    ];
+    const chosen=wf==="all"?cats.slice(1):cats.filter(c=>c[0]===wf);
+    const rows=(wf==="all"?[...work.sign,...work.solve,...work.action,...work.inspect]:work[wf])
+      .slice(0,12);
+    const smart=`<section class="card" style="margin-bottom:12px">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:9px">
+        <h3 style="margin:0;flex:1">📋 قائمة المطلوب اليوم</h3>
+        <span class="muted" style="font-size:12px">تتحدث من سجلات المنظومة</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:7px;margin-bottom:10px">
+        ${cats.map(c=>`<button type="button" class="btn ${wf===c[0]?"primary":"ghost"}" onclick="todayWorkFilter('${c[0]}')" style="display:flex;justify-content:space-between;gap:6px;padding:8px 10px"><span>${c[3]} ${c[1]}</span><b>${c[2]}</b></button>`).join("")}
+      </div>
+      ${rows.length?`<div class="list">${rows.map(x=>`<div class="li"><div class="grow"><div class="t">${H(x.title)}</div><div class="s">${H(x.sub)}</div></div><button type="button" class="btn sm primary" onclick="${x.go}">${x.label}</button></div>`).join("")}</div>`:`<div class="muted" style="padding:8px 2px">مفيش عناصر في التصنيف ده ✔</div>`}
+      ${(wf==="all"?cats[0][2]:(work[wf]||[]).length)>12?`<div class="muted" style="font-size:11px;margin-top:7px">معروض أول 12 بند. افتح القسم المختص لعرض الباقي.</div>`:""}
+    </section>`;
+    window.todayWorkFilter=function(k){ui.todayWorkF=k;show("ws_today")};
+    return hero+notice+smart+actCard;
   }
   window.wsExecTodayHTML=wsExecTodayHTML;
   window.todayFilter=function(k){
