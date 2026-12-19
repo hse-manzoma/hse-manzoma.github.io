@@ -3796,8 +3796,9 @@ function kpiSources(empId,month){
       if(reviewedBy(r)&&!participants.length)
         participants.push({empId,name:profName(profOf((r.review||r.approved).by))||e?.name||"",role:"المعتمد"});
       const rows=r.rows||[];
-      const linkedActions=(S.actions||[]).filter(a=>String(a.recId||"")===String(r.id));
-      const hasCorrective=rows.some(x=>(x?.kind==="USC"||x?.kind==="USA")&&!!correctionText(x.action))||linkedActions.length>0;
+      const hasUnsafe=rows.some(x=>x?.kind==="USC"||x?.kind==="USA");
+      const linkedActions=hasUnsafe?(S.actions||[]).filter(a=>String(a.recId||"")===String(r.id)):[];
+      const hasCorrective=hasUnsafe&&(rows.some(x=>(x?.kind==="USC"||x?.kind==="USA")&&!!correctionText(x.action))||linkedActions.length>0);
       for(const [i,x] of rows.entries()){
         if(!x||(x.kind!=="USC"&&x.kind!=="USA"))continue;
         for(const participant of participants){
