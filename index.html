@@ -16567,18 +16567,18 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
     const out=_kpiSources.apply(this,arguments);
     try{
       const norm=window.normName||((x)=>String(x||"").trim().toLowerCase());
-      const employees=window.S?.employees||[];
+      const employees=S.employees||[];
       const getEmp=(r,key)=>{
         const id=r.f?.[key+"_id"];
         if(id){const byId=employees.find(e=>String(e.id)===String(id));if(byId)return byId}
         const name=norm(r.f?.[key]||"");
         return name?employees.find(e=>norm(e.name)===name):null;
       };
-      for(const r of (window.S?.records||[])){
+      for(const r of (S.records||[])){
         if(r.form!=="F-HSE-07-03" || !(r.date||"").startsWith(month))continue;
         (r.rows||[]).forEach((row,i)=>{
           if(!row?.desc)return;
-          const action=(window.S?.actions||[]).find(a=>a.id===r.id+"_"+i);
+          const action=(S.actions||[]).find(a=>a.id===r.id+"_"+i);
           const closed=action?.status==="closed";
           if(!closed)return;
           const key="record:"+r.id+":"+i;
