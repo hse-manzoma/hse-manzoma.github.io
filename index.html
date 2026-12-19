@@ -16490,6 +16490,122 @@ window.i18nMissing=function(){var out=new Set(),w=document.createTreeWalker(docu
 })();
 </script>
 <script>window.__APP_BOOTED=1;try{sessionStorage.removeItem("hse_sw_fix")}catch(e){}</script>
+
+<script>
+/* HSE_PATCH_2026_12_19_RESOLUTION_KPI
+   1) إظهار فورمة المسؤول/تم الحل فوق معاينة النموذج.
+   2) تبسيط الفورمة بإخفاء ميعاد المتابعة داخلها مع الاحتفاظ بالقيمة.
+   3) تجميع أزرار السجل الثانوية في قائمة واحدة.
+   4) احتساب الإجراء المغلق للمبلّغ ومشرف السلامة والمشرف الأول. */
+(function(){
+  /* فورمة الإجراء فوق عارض النموذج بدل ما تظهر خلفه */
+  const _assignForm=window.actAssignForm;
+  if(typeof _assignForm==="function") window.actAssignForm=function(recId){
+    const out=_assignForm.apply(this,arguments);
+    const ov=document.getElementById("ov");
+    if(ov){
+      ov.style.zIndex="85";
+      const sheet=ov.querySelector(".sheet");
+      if(sheet){
+        sheet.style.position="relative";
+        sheet.style.zIndex="86";
+      }
+      /* ميعاد المتابعة يظل محفوظًا كما هو، لكنه لا يزاحم قرار «تم الحل» في الفورمة السريعة */
+      ov.querySelectorAll('#shForm input[name^="d"]').forEach(inp=>{
+        const field=inp.closest(".field");
+        if(field) field.hidden=true;
+        inp.type="hidden";
+      });
+      const msg=ov.querySelector("#shForm .form");
+      if(msg && !ov.querySelector("[data-simple-resolution-hint]")){
+        const hint=document.createElement("div");
+        hint.setAttribute("data-simple-resolution-hint","1");
+        hint.className="muted full";
+        hint.style.cssText="font-size:12px;margin:0 0 6px";
+        hint.textContent="حدّد المسؤول، وعلّم «تم الحل» بعد تنفيذ الإجراء. اكتب ما تم في خانة مختصرة عند الحاجة.";
+        msg.prepend(hint);
+      }
+    }
+    return out;
+  };
+
+  /* تجميع أزرار السجل الثانوية في قائمة «خيارات السجل» لتقليل الزحام */
+  const _printRecord=window.printRecord;
+  if(typeof _printRecord==="function") window.printRecord=async function(){
+    const result=await _printRecord.apply(this,arguments);
+    try{
+      const act=document.querySelector("#pvRoot #pvAct");
+      if(act && !act.querySelector("[data-record-options]")){
+        const secondary=[...act.querySelectorAll("[data-extra],[data-rec-prev],[data-rec-next],[data-rec-delete]")];
+        if(secondary.length){
+          const details=document.createElement("details");
+          details.setAttribute("data-record-options","1");
+          details.className="more";
+          details.style.cssText="position:relative";
+          const summary=document.createElement("summary");
+          summary.className="btn";
+          summary.textContent="المزيد ▾";
+          const menu=document.createElement("div");
+          menu.className="morebox";
+          menu.style.cssText="min-width:220px;max-width:min(88vw,340px);max-height:65vh;overflow:auto;display:flex;gap:6px;flex-direction:column";
+          secondary.forEach(b=>{
+            b.style.width="100%";
+            b.style.justifyContent="flex-start";
+            menu.appendChild(b);
+          });
+          details.append(summary,menu);
+          act.appendChild(details);
+        }
+      }
+    }catch(e){console.warn("record options",e)}
+    return result;
+  };
+
+  /* كل إجراء مغلق في ملاحظة F-HSE-07-03 يُنسب للمبلّغ ومشرف السلامة والمشرف الأول */
+  const _kpiSources=window.kpiSources;
+  if(typeof _kpiSources==="function") window.kpiSources=function(empId,month){
+    const out=_kpiSources.apply(this,arguments);
+    try{
+      const norm=window.normName||((x)=>String(x||"").trim().toLowerCase());
+      const employees=window.S?.employees||[];
+      const getEmp=(r,key)=>{
+        const id=r.f?.[key+"_id"];
+        if(id){const byId=employees.find(e=>String(e.id)===String(id));if(byId)return byId}
+        const name=norm(r.f?.[key]||"");
+        return name?employees.find(e=>norm(e.name)===name):null;
+      };
+      for(const r of (window.S?.records||[])){
+        if(r.form!=="F-HSE-07-03" || !(r.date||"").startsWith(month))continue;
+        (r.rows||[]).forEach((row,i)=>{
+          if(!row?.desc)return;
+          const action=(window.S?.actions||[]).find(a=>a.id===r.id+"_"+i);
+          const closed=action?.status==="closed";
+          if(!closed)return;
+          const key="record:"+r.id+":"+i;
+          const roles=[
+            ["reporter","المبلّغ"],
+            ["sig1","مشرف السلامة"],
+            ["sig2","مشرف أول السلامة"]
+          ];
+          for(const [field,role] of roles){
+            const person=getEmp(r,field);
+            if(!person || String(person.id)!==String(empId))continue;
+            if(!out.corrective.some(x=>x.id===key)){
+              out.corrective.push({
+                type:"form",id:r.id,date:action.closedAt||r.date,
+                label:"F-HSE-07-03 · "+(row.desc||row.description||row.place||"إجراء تصحيحي"),
+                who:person.name,role,part:i+1
+              });
+            }
+          }
+        });
+      }
+      out.corrective.sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+    }catch(e){console.warn("corrective KPI attribution",e)}
+    return out;
+  };
+})();
+</script>
 </body></html>
 
 
