@@ -3859,24 +3859,31 @@ function kpiSources(empId,month){
   for(const r of S.records){if(!(r.date||"").startsWith(month))continue;
     if(CHECKLIST_FORMS.includes(r.form)&&((by(r,"officer")&&signedByMe(r))||reviewedBy(r)))o.inspection.push({type:"form",id:r.id,date:r.date,label:`${r.form} · ${r.f?.place||r.f?.location||"قائمة تفتيش"}`,who:reviewedBy(r)?(profName(profOf((r.review||r.approved).by))||e?.name||""):(r.f?.officer||e?.name||""),role:reviewedBy(r)?"المعتمد":"الفاحص"});
     if(r.form==="F-HSE-07-03"){
+      /* كل طرف له دور فعلي يُحتسب مرة واحدة فقط لكل نموذج:
+         المبلّغ + مسؤول السلامة المنفذ + المشرف + المعتمد.
+         تكرار الصفوف داخل النموذج لا يكرر KPI للشخص نفسه. */
       const participants=[];
       const addParticipant=(field,role)=>{
-        if(by(r,field)&&!participants.some(p=>p.empId===empId))
+        if(!by(r,field))return;
+        if(!participants.some(p=>p.empId===empId))
           participants.push({empId,name:r.f?.[field]||e?.name||"",role});
       };
       addParticipant("reporter","المبلّغ");
-      addParticipant("sig1","مشرف السلامة");
-      addParticipant("sig2","مشرف أول السلامة");
-      if(reviewedBy(r)&&!participants.length)
-        participants.push({empId,name:profName(profOf((r.review||r.approved).by))||e?.name||"",role:"المعتمد"});
+      addParticipant("sig1","المنفذ / مسؤول السلامة");
+      addParticipant("sig2","مشرف السلامة");
+      const approval=r.review||r.approved;
+      if(reviewedBy(r)&&!participants.some(p=>p.empId===empId))
+        participants.push({empId,name:profName(profOf(approval.by))||e?.name||"",role:"المعتمد"});
       const rows=r.rows||[];
-      for(const [i,x] of rows.entries()){
-        if(!x||(x.kind!=="USC"&&x.kind!=="USA"))continue;
-        for(const participant of participants){
-          const label=`F-HSE-07-03 · ${x.desc||x.description||x.place||(x.kind==="USC"?"ظرف غير آمن":"تصرف غير آمن")}`;
-          if(x.kind==="USC")o.unsafeCond.push({type:"form",id:r.id,date:r.date,label,who:participant.name,role:participant.role,part:i+1});
-          else o.unsafeActs.push({type:"form",id:r.id,date:r.date,label,who:participant.name,role:participant.role,part:i+1});
-        }
+      const hasUSC=rows.some(x=>x&&x.kind==="USC");
+      const hasUSA=rows.some(x=>x&&x.kind==="USA");
+      const firstLabel=(kind)=>{
+        const x=rows.find(q=>q&&q.kind===kind);
+        return `F-HSE-07-03 · ${x?.desc||x?.description||x?.place||(kind==="USC"?"ظرف غير آمن":"تصرف غير آمن")}`;
+      };
+      for(const participant of participants){
+        if(hasUSC)o.unsafeCond.push({type:"form",id:r.id,date:r.date,label:firstLabel("USC"),who:participant.name,role:participant.role});
+        if(hasUSA)o.unsafeActs.push({type:"form",id:r.id,date:r.date,label:firstLabel("USA"),who:participant.name,role:participant.role});
       }
     }
     if(r.form==="F-HSE-07-01"&&((by(r,"writer","officer")&&signedByMe(r))||reviewedBy(r)))o.unsafeActs.push({type:"form",id:r.id,date:r.date,label:`F-HSE-07-01 · ${r.f?.desc||r.f?.action||"مخالفة"}`,who:reviewedBy(r)?(profName(profOf((r.review||r.approved).by))||e?.name||""):(r.f?.writer||r.f?.officer||e?.name||""),role:reviewedBy(r)?"المعتمد":"المحرر"});
