@@ -4954,11 +4954,11 @@ async function renderGenericBase(fid,rec){
           const rect=R.cells[i]?.[descCol.k];if(!rect||(R.cells[i].__page??R.page)!==k)continue;
           const bh=rect[3]*H,bw=rect[2]*W,maxLines=descCol.lines||4;
           let fs=Math.min(11*pxPt,bh/maxLines*0.62);
-          const wrap=()=>{x.font=font(fs);return raw.split(/\\r?\\n/).flatMap(line=>wrapLines(x,line,bw-12))};
+          const wrap=()=>{x.font=font(fs);return raw.split(/\r?\n/).flatMap(line=>wrapLines(x,line,bw-12))};
           let lines=wrap();
           while(lines.length>maxLines&&fs>9){fs-=1;lines=wrap()}
           if(lines.length<=maxLines)continue;
-          descFirst.set(i,lines.slice(0,maxLines).join("\\n"));
+          descFirst.set(i,lines.slice(0,maxLines).join("\n"));
           const rest=lines.slice(maxLines);let next=i+1;
           while(rest.length&&next<R.n){
             const candidate=sourceRows[next],cc=R.cells[next];
@@ -4967,7 +4967,7 @@ async function renderGenericBase(fid,rec){
               return Array.isArray(value)?value.length>0:String(value??"").trim()!=="";
             });
             if(!occupied&&cc?.[descCol.k]&&(cc.__page??R.page)===k){
-              descMore.set(next,rest.splice(0,maxLines).join("\\n"));
+              descMore.set(next,rest.splice(0,maxLines).join("\n"));
               continuationRows.add(next);
             }
             next++;
@@ -4996,7 +4996,7 @@ async function renderGenericBase(fid,rec){
             continue}
           if(col.type==="check"){const sel=Array.isArray(v)?v:(v?[v]:[]);for(const o of sel)if(cells[col.k][o])tick(cells[col.k][o]);if(sel.length)any=true;continue}
           if((v==null||v==="")&&col.auto&&row){const [src,attr]=col.auto.split(".");const e=empById(row[src+"_id"]);v=e?e[attr]:""}
-          if(v){any=true;text(col.type==="date"&&/^\\d{4}-\\d\\d-\\d\\d$/.test(v)?fmtDate(v):v,cells[col.k],{fill:col.fill,lines:col.type==="textarea"?(col.lines||3):1})}
+          if(v){any=true;text(col.type==="date"&&/^\d{4}-\d\d-\d\d$/.test(v)?fmtDate(v):v,cells[col.k],{fill:col.fill,lines:col.type==="textarea"?(col.lines||3):1})}
         }
         if(any&&R.num&&cells.__num&&!isContinuation)text(String(i+1),cells.__num);
       });
