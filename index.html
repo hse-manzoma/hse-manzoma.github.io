@@ -4941,22 +4941,66 @@ async function renderGenericBase(fid,rec){
       for(let i=0;i<L.length;i++){const sv=L[i]&&(L[i].sigImg||L[i].sig_img);
         if(!sv)continue;try{rowSigs[i]=await normalizeSigForPrint(sv)}catch(e){}}
     }
-    if(R){(rec.rows||[]).slice(0,R.n).forEach((row,i)=>{const cells=R.cells[i];if(!row||(cells.__page??R.page)!==k)return;
-      let any=false;
-      for(const col of R.cols){let v=row[col.k];
-        if(isLiveSigCol(col)){const im=rowSigs[i],r=cells[col.k];
-          if(im&&r){const bx=r[0]*W,by=r[1]*H,bw=r[2]*W,bh=r[3]*H;
-            /* التوقيع بيتقص على حدود الخانة عشان ما يزحفش على الصف اللي تحته */
-            const kf=Math.min(bw*0.9/im.width,bh*1.08/im.height),w=im.width*kf,h=im.height*kf;
-            x.save();x.beginPath();x.rect(bx,by,bw,bh);x.clip();
-            x.drawImage(im,bx+(bw-w)/2,by+(bh-h)/2,w,h);x.restore();any=true}
-          else if(v){any=true;text(v,r,{})}
-          continue}
-        if(col.type==="check"){const sel=Array.isArray(v)?v:(v?[v]:[]);for(const o of sel)if(cells[col.k][o])tick(cells[col.k][o]);if(sel.length)any=true;continue}
-        if((v==null||v==="")&&col.auto){const [src,attr]=col.auto.split(".");const e=empById(row[src+"_id"]);v=e?e[attr]:""}
-        if(v){any=true;text(col.type==="date"&&/^\d{4}-\d\d-\d\d$/.test(v)?fmtDate(v):v,cells[col.k],{fill:col.fill,lines:col.type==="textarea"?(col.lines||3):1})}}
-      if(any&&R.num&&cells.__num)text(String(i+1),cells.__num);
-    })}
+    if(R){
+      const sourceRows=(rec.rows||[]).slice(0,R.n);
+      const descCol=fid==="F-HSE-07-03"?R.cols.find(col=>col.k==="desc"&&col.type==="textarea"):null;
+      const descFirst=new Map(),descMore=new Map(),continuationRows=new Set();
+      /* الملاحظة الطويلة تكمل في أول صف وصف فارغ تالٍ داخل الصفحة نفسها،
+         من غير لمس صف مستقل أو ترقيم صف الاستكمال. */
+      if(descCol){
+        for(let i=0;i<sourceRows.length;i++){
+          const raw=String(sourceRows[i]?.[descCol.k]||"").trim();
+          if(!raw)continue;
+          const rect=R.cells[i]?.[descCol.k];if(!rect||(R.cells[i].__page??R.page)!==k)continue;
+          const bh=rect[3]*H,bw=rect[2]*W,maxLines=descCol.lines||4;
+          let fs=Math.min(11*pxPt,bh/maxLines*0.62);
+          const wrap=()=>{x.font=font(fs);return raw.split(/\\r?\\n/).flatMap(line=>wrapLines(x,line,bw-12))};
+          let lines=wrap();
+          while(lines.length>maxLines&&fs>9){fs-=1;lines=wrap()}
+          if(lines.length<=maxLines)continue;
+          descFirst.set(i,lines.slice(0,maxLines).join("\\n"));
+          const rest=lines.slice(maxLines);let next=i+1;
+          while(rest.length&&next<R.n){
+            const candidate=sourceRows[next],cc=R.cells[next];
+            const occupied=!!candidate&&R.cols.some(col=>{
+              const value=candidate[col.k];
+              return Array.isArray(value)?value.length>0:String(value??"").trim()!=="";
+            });
+            if(!occupied&&cc?.[descCol.k]&&(cc.__page??R.page)===k){
+              descMore.set(next,rest.splice(0,maxLines).join("\\n"));
+              continuationRows.add(next);
+            }
+            next++;
+          }
+          if(rest.length)console.warn("HSE observation text exceeds available blank continuation rows",fid,i,rest.length);
+        }
+      }
+      sourceRows.forEach((row,i)=>{
+        const isContinuation=continuationRows.has(i);
+        if(!row&&!isContinuation)return;
+        const cells=R.cells[i];if((cells.__page??R.page)!==k)return;
+        let any=isContinuation;
+        for(const col of R.cols){
+          let v=row?row[col.k]:"";
+          if(descCol&&col.k===descCol.k){
+            if(descFirst.has(i))v=descFirst.get(i);
+            else if(isContinuation)v=descMore.get(i)||"";
+          }
+          if(isLiveSigCol(col)){const im=rowSigs[i],r=cells[col.k];
+            if(im&&r){const bx=r[0]*W,by=r[1]*H,bw=r[2]*W,bh=r[3]*H;
+              /* التوقيع بيتقص على حدود الخانة عشان ما يزحفش على الصف اللي تحته */
+              const kf=Math.min(bw*0.9/im.width,bh*1.08/im.height),w=im.width*kf,h=im.height*kf;
+              x.save();x.beginPath();x.rect(bx,by,bw,bh);x.clip();
+              x.drawImage(im,bx+(bw-w)/2,by+(bh-h)/2,w,h);x.restore();any=true}
+            else if(v){any=true;text(v,r,{})}
+            continue}
+          if(col.type==="check"){const sel=Array.isArray(v)?v:(v?[v]:[]);for(const o of sel)if(cells[col.k][o])tick(cells[col.k][o]);if(sel.length)any=true;continue}
+          if((v==null||v==="")&&col.auto&&row){const [src,attr]=col.auto.split(".");const e=empById(row[src+"_id"]);v=e?e[attr]:""}
+          if(v){any=true;text(col.type==="date"&&/^\\d{4}-\\d\\d-\\d\\d$/.test(v)?fmtDate(v):v,cells[col.k],{fill:col.fill,lines:col.type==="textarea"?(col.lines||3):1})}
+        }
+        if(any&&R.num&&cells.__num&&!isContinuation)text(String(i+1),cells.__num);
+      });
+    }
     out.push(c);
   }
   return out;
