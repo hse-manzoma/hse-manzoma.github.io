@@ -99,7 +99,7 @@ async function openImport(){
   try{
    const snap=await new Promise((resolve,reject)=>{let done=false,unsub;unsub=dbApi.collection("records").onSnapshot(s=>{if(done)return;done=true;unsub?.();resolve((s.docs||[]).map(d=>({id:d.id,...d.data()})))},reject);setTimeout(()=>{if(!done){done=true;unsub?.();resolve([])}},5000)});
    const rows=snap.filter(x=>x.form===FORM_CODE&&x.importedPdfPage).sort((a,b)=>(b.importedAt||"").localeCompare(a.importedAt||""));
-   box.innerHTML=rows.length?rows.map(x=>'<div class="li"><div class="grow"><b>'+esc(FORM_CODE+" — "+FORM_CATEGORY+" — "+(x.f?.materialName||"نموذج"))+'</b><div class="muted">صفحة '+esc(x.pageNumber||"")+' من '+esc(x.totalPages||"")+' · '+esc(x.sourceName||"")+'</div></div><a class="btn sm" href="'+esc("#")+'" target="_blank" rel="noopener">افتح السجل</a></div>').join(""):'<p class="muted">لا توجد نماذج مستوردة لهذا التصنيف.</p>';
+   box.innerHTML=rows.length?rows.map(x=>'<div class="li"><div class="grow"><b>'+esc(FORM_CODE+" — "+FORM_CATEGORY+" — "+(x.f?.materialName||"نموذج"))+'</b><div class="muted">صفحة '+esc(x.pageNumber||"")+' من '+esc(x.totalPages||"")+' · '+esc(x.sourceName||"")+'</div></div><a class="btn sm" href="'+esc("?go=rec&id="+x.id)+'" target="_blank" rel="noopener">افتح السجل</a></div>').join(""):'<p class="muted">لا توجد نماذج مستوردة لهذا التصنيف.</p>';
   }catch(e){box.textContent="تعذّر تحميل القائمة: "+(e.message||e)}
  };
 }
