@@ -4983,6 +4983,12 @@ async function renderGenericBase(fid,rec){
         const isContinuation=continuationRows.has(i);
         if(!row&&!isContinuation)return;
         const cells=R.cells[i];if((cells.__page??R.page)!==k)return;
+        /* صف استكمال الوصف لا يحمل رقم ملاحظة: امسح الرقم المطبوع في خلفية النموذج
+           من داخل حدود خانة الرقم فقط، مع الإبقاء على إطار الخانة كما هو. */
+        if(isContinuation&&R.num&&cells.__num){
+          const nr=cells.__num,bx=nr[0]*W,by=nr[1]*H,bw=nr[2]*W,bh=nr[3]*H;
+          x.save();x.fillStyle="#fff";x.fillRect(bx+1,by+1,Math.max(0,bw-2),Math.max(0,bh-2));x.restore();
+        }
         let any=isContinuation;
         for(const col of R.cols){
           let v=row?row[col.k]:"";
