@@ -16,7 +16,7 @@ function isAllowed(){
 function mount(){
   if($("hseImportPagesBtn"))return;
   const hs=[...document.querySelectorAll("h1,h2,h3")];
-  const h=hs.find(x=>/السجلات والنماذج/.test(x.textContent||""));
+  const h=hs.find(x=>/السجلات.*النماذج|النماذج.*السجلات|السجلات والتقارير/.test(x.textContent||""));
   if(!h)return;
   const b=document.createElement("button");b.id="hseImportPagesBtn";b.type="button";b.className="btn primary";
   b.style.cssText="margin:8px 0;direction:rtl";b.textContent="📤 استيراد PDF مجمّع وتقسيمه لنماذج فردية";
