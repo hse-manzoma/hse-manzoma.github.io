@@ -1,10 +1,11 @@
 /* network-first service worker + daily push reminders */
-const C="hse-v16-0-10";
+const C="hse-v16-0-11";
 /* الملفات اللي لازم تكون متخزنة عشان المنظومة تفتح وانت مفيش نت */
 const SHELL=["./","index.html","supa.js","forms.json","forms2.json","forms-index.json","manifest.json","icon-180.png","icon-192.png","icon-512.png","icon.svg","brand-sanad-mark.svg","brand-sanad.svg","rep-logo.png"];
 const CDN=["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js",
            "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"];
-/* 8.9.255: تحديث الكاش لإظهار استكمال نص ملاحظات F-HSE-07-03 في التطبيق المثبت.
+/* 16.0.6 · 2026-12-29: توحيد رقم الإصدار وتحديث كاش التطبيق المثبت.
+   8.9.255: تحديث الكاش لإظهار استكمال نص ملاحظات F-HSE-07-03 في التطبيق المثبت.
    8.9.254: تحديث كاش بعد إصلاح إسناد KPI للمبلّغ والمشرف ومشرف أول السلامة. مانخزّنش صفحة ناقصة. لو التحميل اتقطع في النص، الكاش بيفضل شايل نص ملف
    والمنظومة ماتفتحش تاني. بنتأكد إن الـHTML كامل (فيه </html> في آخره) قبل ما نخزنه. */
 function isHtmlUrl(u){return /(^|\/)$|\.html?($|\?)/.test(String(u).split("#")[0])}
