@@ -4919,7 +4919,7 @@ async function renderGenericBase(fid,rec){
         let lines=[];for(const para of t.split(/\n/))lines.push(...wrapLines(x,para,bw-12));
         /* وصف ملاحظات F-HSE-07-03 يحتفظ بحجم خط ثابت؛ لا نصغّره عند الامتلاء */
         if(!opt.fixedFont)while(lines.length>opt.lines&&fs>9){fs-=1;x.font=font(fs);lines=[];for(const para of t.split(/\n/))lines.push(...wrapLines(x,para,bw-12))}
-        x.textAlign=rtl?"right":"left";lines.slice(0,Math.max(opt.lines,Math.floor(bh/(fs*1.3)))).forEach((l,i)=>x.fillText(l,rtl?bx+bw-6:bx+6,by+lh*(i+0.5)));return}
+        x.textAlign=rtl?"right":"left";lines.slice(0,opt.fixedFont?opt.lines:Math.max(opt.lines,Math.floor(bh/(fs*1.3)))).forEach((l,i)=>x.fillText(l,rtl?bx+bw-6:bx+6,by+lh*(i+0.5)));return}
       /* الخط يكبر لحد ما يملا الخانة، ولو الاسم طويل بنضغطه عرضياً بدل ما نصغّره لحد ما يبقى مش مقروء */
       const floor=Math.max(9,bh*0.52);
       let fs=Math.min(13*pxPt,bh*0.78);x.font=font(fs);
