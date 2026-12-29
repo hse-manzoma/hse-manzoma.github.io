@@ -1,81 +1,108 @@
-/* HSE — استيراد ملف PDF مجمّع وتقسيمه إلى صفحات مستقلة */
+/* HSE — استيراد PDF مجمّع وتقسيمه إلى نماذج MSDS مستقلة */
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let dbApi=null,assets=null,PDFLib=null;
+let dbApi=null,assets=null,PDFLib=null,pdfjs=null,prepared=null;
+const FORM_CODE="F-HSE-11-02";
+const FORM_CATEGORY="MSDS — بيانات سلامة المواد";
 const esc=s=>typeof window.esc==="function"?window.esc(String(s??"")):String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+async function script(src){return new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error("تعذّر تحميل مكتبة معالجة PDF"));document.head.appendChild(s)})}
 async function deps(){
-  if(!dbApi){const x=await window.claude.use("db");dbApi=x;}
-  if(!assets){assets=await window.claude.use("assets");}
-  if(!window.PDFLib){await new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js";s.onload=ok;s.onerror=()=>no(new Error("تعذّر تحميل أداة تقسيم PDF"));document.head.appendChild(s)});}
-  PDFLib=window.PDFLib;
+ if(!dbApi)dbApi=await window.claude.use("db");
+ if(!assets)assets=await window.claude.use("assets");
+ if(!window.PDFLib)await script("https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js");
+ if(!window.pdfjsLib)await script("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
+ PDFLib=window.PDFLib;pdfjs=window.pdfjsLib;
+ pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 }
-function isAllowed(){
-  try{return typeof isAdmin==="function"&&isAdmin() || ["admin","hse"].includes(String(window.SBA?.profile?.role||"").toLowerCase()) || (typeof can==="function"&&can("export.bulk"))}catch(e){return false}
-}
+function isAllowed(){try{return typeof isAdmin==="function"&&isAdmin()||["admin","hse"].includes(String(window.SBA?.profile?.role||"").toLowerCase())||(typeof can==="function"&&can("export.bulk"))}catch(e){return false}}
 function mount(){
-  if($("hseImportPagesBtn"))return;
-  const hs=[...document.querySelectorAll("h1,h2,h3")];
-  const h=hs.find(x=>/السجلات.*النماذج|النماذج.*السجلات|السجلات والتقارير/.test(x.textContent||""));
-  if(!h)return;
-  const b=document.createElement("button");b.id="hseImportPagesBtn";b.type="button";b.className="btn primary";
-  b.style.cssText="margin:8px 0;direction:rtl";b.textContent="📤 استيراد PDF مجمّع وتقسيمه لنماذج فردية";
-  b.onclick=openImport;h.insertAdjacentElement("afterend",b);
+ if($("hseImportPagesBtn"))return;
+ const h=[...document.querySelectorAll("h1,h2,h3")].find(x=>/السجلات.*النماذج|النماذج.*السجلات|السجلات والتقارير/.test(x.textContent||""));
+ if(!h)return;
+ const b=document.createElement("button");b.id="hseImportPagesBtn";b.type="button";b.className="btn primary";b.style.cssText="margin:8px 0;direction:rtl";b.textContent="📤 استيراد PDF مجمّع وتقسيمه لنماذج فردية";b.onclick=openImport;h.insertAdjacentElement("afterend",b);
+}
+function cleanName(s){return String(s||"").replace(/[\\/:*?"<>|]/g," ").replace(/\s+/g," ").trim().slice(0,110)}
+async function pageText(pdf,n){
+ try{const p=await pdf.getPage(n),tc=await p.getTextContent();return tc.items.map(x=>x.str||"").join(" ").replace(/\s+/g," ").trim()}catch(e){return ""}
+}
+function guessName(t,n){
+ const s=cleanName(t);
+ if(!s)return "مادة رقم "+String(n).padStart(2,"0");
+ const skip=/^(msds|safety data sheet|بيانات سلامة المواد|صفحة|page|F-HSE)/i;
+ const parts=s.split(/\s{2,}|(?=\s(?:اسم المادة|اسم المنتج|product name)\s*[:：])/i).map(cleanName).filter(x=>x.length>2&&!skip.test(x));
+ return (parts[0]||s).slice(0,90)||("مادة رقم "+n);
 }
 async function openImport(){
  if(!isAllowed()){toast("الاستيراد متاح للأدمن وأخصائي السلامة فقط");return}
  try{await deps()}catch(e){toast(e.message||"تعذّر تجهيز الاستيراد");return}
+ prepared=null;
  openSheet("استيراد نماذج PDF مجمّعة",`
- <div class="banner">كل صفحة في الملف هتتحول إلى PDF مستقل. راجع العدد والأسماء قبل الحفظ. الملفات هتتحفظ في قسم «النماذج المستوردة» ولن تغيّر السجلات الحالية.</div>
+ <div class="banner">كل صفحة تتحول إلى PDF مستقل داخل تصنيف واحد. التصنيف والسجل المستهدف ثابتان: <b>${FORM_CODE} — ${FORM_CATEGORY}</b>. راجع أسماء المواد وعدّلها قبل التأكيد.</div>
  <div class="field full"><label>ملف PDF المجمع</label><input id="hseImportFile" type="file" accept="application/pdf,.pdf"></div>
- <div id="hseImportPreview" class="muted" style="margin-top:10px">اختار ملف PDF لعرض عدد الصفحات.</div>
+ <div id="hseImportPreview" class="muted" style="margin-top:10px">اختار ملف PDF لقراءة عدد الصفحات وأسماء المواد.</div>
+ <div id="hseImportNames" style="max-height:42vh;overflow:auto;margin-top:8px"></div>
  <div id="hseImportProgress" class="muted" style="margin-top:10px"></div>
- <div class="field full" style="margin-top:12px"><label>بادئة أسماء النماذج (اختياري)</label><input id="hseImportPrefix" placeholder="مثال: نماذج التفتيش ديسمبر 2026"></div>
- <div class="field full"><button class="btn" type="button" id="hseImportedList">عرض النماذج المستوردة سابقًا</button><div id="hseImportedListBox"></div></div>`,null,"إغلاق");
- const f=$("hseImportFile"),preview=$("hseImportPreview");
- f.onchange=async()=>{const file=f.files?.[0];if(!file){preview.textContent="اختار ملف PDF لعرض عدد الصفحات.";return}
+ <div class="field full"><button class="btn" type="button" id="hseImportedList">عرض النماذج المستوردة سابقًا</button><div id="hseImportedListBox"></div></div>`,null,"تأكيد الرفع والتحويل");
+ const f=$("hseImportFile"),preview=$("hseImportPreview"),names=$("hseImportNames");
+ f.onchange=async()=>{
+  const file=f.files?.[0];prepared=null;names.innerHTML="";
+  if(!file){preview.textContent="اختار ملف PDF.";return}
   if(file.type!=="application/pdf"&&!/\.pdf$/i.test(file.name)){preview.textContent="الملف لازم يكون PDF.";return}
-  try{const bytes=await file.arrayBuffer(),doc=await PDFLib.PDFDocument.load(bytes,{ignoreEncryption:false});preview.textContent="عدد الصفحات: "+doc.getPageCount()+" — كل صفحة هتتحفظ كنموذج مستقل."}
-  catch(e){preview.textContent="مش قادر أقرأ الملف. تأكد إنه PDF سليم وغير محمي بكلمة مرور."}};
+  try{
+   const bytes=await file.arrayBuffer(),doc=await PDFLib.PDFDocument.load(bytes,{ignoreEncryption:false}),task=pdfjs.getDocument({data:new Uint8Array(bytes)}),pdf=await task.promise,total=doc.getPageCount();
+   if(total!==pdf.numPages)throw new Error("عدد الصفحات غير متطابق");
+   const pageNames=[];
+   for(let i=1;i<=total;i++){preview.textContent="قراءة أسماء المواد "+i+" من "+total+"…";pageNames.push(guessName(await pageText(pdf,i),i))}
+   prepared={file,bytes,total,pageNames};
+   preview.textContent="تمت قراءة "+total+" صفحة. كل صفحة ستُحفظ كنموذج مستقل.";
+   names.innerHTML=pageNames.map((v,i)=>'<div class="field full" style="margin:6px 0"><label>اسم المادة — صفحة '+(i+1)+'</label><input data-page-name="'+i+'" value="'+esc(v)+'"></div>').join("");
+  }catch(e){preview.textContent="تعذرت قراءة الملف: "+(e.message||e)+". تأكد أنه PDF سليم وغير محمي بكلمة مرور."}
+ };
  $("shForm")?.addEventListener("submit",async ev=>{
   if(!f.files?.[0])return;
   ev.preventDefault();ev.stopImmediatePropagation();
-  const file=f.files[0],prefix=$("hseImportPrefix")?.value?.trim()||file.name.replace(/\.pdf$/i,"");
+  if(!prepared||prepared.file!==f.files[0]){toast("اختار ملف PDF سليم وانتظر اكتمال المعاينة");return}
+  const pageNames=[...names.querySelectorAll("[data-page-name]")].map((x,i)=>cleanName(x.value)||("مادة رقم "+(i+1)));
+  if(pageNames.length!==prepared.total){toast("راجع أسماء جميع الصفحات");return}
   const progress=$("hseImportProgress"),btn=$("shForm")?.querySelector('button[type="submit"]');
-  if(btn)btn.disabled=true;progress.textContent="جارٍ تقسيم الملف…";
+  if(btn)btn.disabled=true;
+  let saved=0,failed=0,errors=[];
   try{
-   const source=await PDFLib.PDFDocument.load(await file.arrayBuffer()),total=source.getPageCount();
-   if(!total)throw new Error("ملف PDF لا يحتوي على صفحات");
-   const batch="import-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);
-   let saved=0;
-   for(let i=0;i<total;i++){
-    progress.textContent=`جارٍ تجهيز الصفحة ${i+1} من ${total}…`;
-    const one=await PDFLib.PDFDocument.create(),[page]=await one.copyPages(source,[i]);one.addPage(page);
-    const bytes=await one.save(),blob=new Blob([bytes],{type:"application/pdf"});
-    const up=await assets.upload(blob,{type:"application/pdf"});
-    const title=prefix+" — صفحة "+String(i+1).padStart(3,"0");
-    await dbApi.collection("imported_forms").add({
-      title,form:"imported_pdf_page",date:new Date().toISOString().slice(0,10),
-      attachment:up.id,attachmentUrl:up.url,contentType:"application/pdf",sizeBytes:blob.size,
-      importBatch:batch,sourceName:file.name,pageNumber:i+1,totalPages:total,
+   const source=await PDFLib.PDFDocument.load(prepared.bytes),batch="msds-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);
+   progress.textContent="بدأ الرفع والحفظ: 0 من "+prepared.total;
+   for(let i=0;i<prepared.total;i++){
+    try{
+     const one=await PDFLib.PDFDocument.create(),[page]=await one.copyPages(source,[i]);one.addPage(page);
+     const blob=new Blob([await one.save()],{type:"application/pdf"});
+     const up=await assets.upload(blob,{type:"application/pdf"});
+     if(!up?.id)throw new Error("خدمة الملفات لم تُرجع معرّف الملف");
+     const title=FORM_CODE+" — "+FORM_CATEGORY+" — "+pageNames[i];
+     await dbApi.collection("imported_forms").add({
+      title,name:pageNames[i],formCode:FORM_CODE,formTitle:FORM_CATEGORY,category:FORM_CATEGORY,
+      targetRegister:"MSDS",recordType:"company_form",form:"imported_pdf_page",
+      date:new Date().toISOString().slice(0,10),attachment:up.id,attachmentUrl:up.url||"",
+      contentType:"application/pdf",sizeBytes:blob.size,importBatch:batch,
+      sourceName:prepared.file.name,pageNumber:i+1,totalPages:prepared.total,
       importedAt:new Date().toISOString(),importedBy:window.SBA?.profile?.username||""
-    });
-    saved++;
+     });
+     saved++;
+    }catch(e){failed++;errors.push("صفحة "+(i+1)+": "+(e.message||e))}
+    progress.textContent="تم حفظ "+saved+" من "+prepared.total+" — فشل "+failed;
    }
-   progress.textContent="✔ تم حفظ "+saved+" نموذجًا فرديًا. افتح «عرض النماذج المستوردة سابقًا» لمراجعتها.";
-   toast("تم استيراد "+saved+" صفحة كنماذج فردية");
-  }catch(e){console.error("PDF page import",e);progress.textContent="توقف الاستيراد: "+(e.message||e)+" — راجع النماذج المحفوظة قبل إعادة المحاولة لتجنب التكرار.";toast("الاستيراد لم يكتمل")}
+   progress.innerHTML=(failed===0?"<b>✔ اكتمل الحفظ بنجاح.</b>":"<b>اكتمل التنفيذ مع وجود أخطاء.</b>")+"<br>نجح: "+saved+" · فشل: "+failed+"<br>التصنيف: "+FORM_CODE+" — "+esc(FORM_CATEGORY)+(errors.length?'<div style="color:#d99;margin-top:6px">'+errors.map(esc).join("<br>")+"</div>":"");
+   toast(failed?"تم حفظ "+saved+" مع فشل "+failed:"تم حفظ "+saved+" نموذج MSDS");
+  }catch(e){console.error("MSDS PDF import",e);progress.textContent="فشل الاستيراد: "+(e.message||e);toast("الاستيراد لم يكتمل")}
   finally{if(btn)btn.disabled=false}
  },{capture:true});
  $("hseImportedList").onclick=async()=>{
   const box=$("hseImportedListBox");box.textContent="جارٍ التحميل…";
   try{
-   const snap=await new Promise((resolve,reject)=>{let done=false;const unsub=dbApi.collection("imported_forms").onSnapshot(s=>{if(done)return;done=true;unsub?.();resolve((s.docs||[]).map(d=>({id:d.id,...d.data()})))},reject);setTimeout(()=>{if(!done){done=true;unsub?.();resolve([])}},5000)});
-   const rows=snap.sort((a,b)=>(b.importedAt||"").localeCompare(a.importedAt||""));
-   box.innerHTML=rows.length?rows.map(x=>'<div class="li"><div class="grow"><b>'+esc(x.title||"نموذج")+'</b><div class="muted">صفحة '+esc(x.pageNumber||"")+' من '+esc(x.totalPages||"")+' · '+esc(x.sourceName||"")+'</div></div><a class="btn sm" href="'+esc(x.attachmentUrl||"")+'" target="_blank" rel="noopener">فتح PDF</a></div>').join(""):'<p class="muted">لا توجد نماذج مستوردة.</p>';
+   const snap=await new Promise((resolve,reject)=>{let done=false,unsub;unsub=dbApi.collection("imported_forms").onSnapshot(s=>{if(done)return;done=true;unsub?.();resolve((s.docs||[]).map(d=>({id:d.id,...d.data()})))},reject);setTimeout(()=>{if(!done){done=true;unsub?.();resolve([])}},5000)});
+   const rows=snap.filter(x=>x.formCode===FORM_CODE).sort((a,b)=>(b.importedAt||"").localeCompare(a.importedAt||""));
+   box.innerHTML=rows.length?rows.map(x=>'<div class="li"><div class="grow"><b>'+esc(x.title||"نموذج")+'</b><div class="muted">صفحة '+esc(x.pageNumber||"")+' من '+esc(x.totalPages||"")+' · '+esc(x.sourceName||"")+'</div></div><a class="btn sm" href="'+esc(x.attachmentUrl||"")+'" target="_blank" rel="noopener">فتح PDF</a></div>').join(""):'<p class="muted">لا توجد نماذج مستوردة لهذا التصنيف.</p>';
   }catch(e){box.textContent="تعذّر تحميل القائمة: "+(e.message||e)}
  };
 }
-const timer=setInterval(()=>{mount();if($("hseImportPagesBtn"))clearInterval(timer)},1200);
-setTimeout(()=>clearInterval(timer),60000);
+const timer=setInterval(()=>{mount();if($("hseImportPagesBtn"))clearInterval(timer)},1200);setTimeout(()=>clearInterval(timer),60000);
 })();
