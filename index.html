@@ -4917,7 +4917,8 @@ async function renderGenericBase(fid,rec){
       x.fillStyle=INK;x.textBaseline="middle";const rtl=/[؀-ۿ]/.test(t);x.direction=rtl?"rtl":"ltr";
       if(opt.lines>1){let fs=Math.min(11*pxPt,bh/opt.lines*0.62);x.font=font(fs);const lh=bh/opt.lines;
         let lines=[];for(const para of t.split(/\n/))lines.push(...wrapLines(x,para,bw-12));
-        while(lines.length>opt.lines&&fs>9){fs-=1;x.font=font(fs);lines=[];for(const para of t.split(/\n/))lines.push(...wrapLines(x,para,bw-12))}
+        /* وصف ملاحظات F-HSE-07-03 يحتفظ بحجم خط ثابت؛ لا نصغّره عند الامتلاء */
+        if(!opt.fixedFont)while(lines.length>opt.lines&&fs>9){fs-=1;x.font=font(fs);lines=[];for(const para of t.split(/\n/))lines.push(...wrapLines(x,para,bw-12))}
         x.textAlign=rtl?"right":"left";lines.slice(0,Math.max(opt.lines,Math.floor(bh/(fs*1.3)))).forEach((l,i)=>x.fillText(l,rtl?bx+bw-6:bx+6,by+lh*(i+0.5)));return}
       /* الخط يكبر لحد ما يملا الخانة، ولو الاسم طويل بنضغطه عرضياً بدل ما نصغّره لحد ما يبقى مش مقروء */
       const floor=Math.max(9,bh*0.52);
@@ -4954,7 +4955,8 @@ async function renderGenericBase(fid,rec){
           if(!raw)continue;
           const rect=R.cells[i]?.[descCol.k];if(!rect||(R.cells[i].__page??R.page)!==k)continue;
           const bw=rect[2]*W,maxLines=descCol.lines||4;
-          const fs=11*pxPt;
+          /* نفس حجم الخط المستخدم فعليًا في خلية الوصف، من غير تصغير */
+          const fs=Math.min(11*pxPt,(rect[3]*H)/maxLines*0.62);
           x.font=font(fs);
           const lines=raw.split(/\r?\n/).flatMap(line=>wrapLines(x,line,bw-12));
           if(lines.length<=maxLines)continue;
@@ -4963,7 +4965,10 @@ async function renderGenericBase(fid,rec){
           while(offset<lines.length&&next<R.n){
             const candidate=sourceRows[next],cc=R.cells[next];
             const nextRect=cc?.[descCol.k];
-            const descriptionEmpty=!String(candidate?.[descCol.k]??"").trim();
+            const descriptionEmpty=R.cols.every(c=>{
+              const value=candidate?.[c.k];
+              return Array.isArray(value)?value.length===0:!String(value??"").trim();
+            });
             if(descriptionEmpty&&nextRect&&(cc.__page??R.page)===k){
               descMore.set(next,lines.slice(offset,offset+maxLines).join("\n"));
               continuationRows.add(next);
@@ -4995,7 +5000,7 @@ async function renderGenericBase(fid,rec){
             continue}
           if(col.type==="check"){const sel=Array.isArray(v)?v:(v?[v]:[]);for(const o of sel)if(cells[col.k][o])tick(cells[col.k][o]);if(sel.length)any=true;continue}
           if((v==null||v==="")&&col.auto&&row){const [src,attr]=col.auto.split(".");const e=empById(row[src+"_id"]);v=e?e[attr]:""}
-          if(v){any=true;text(col.type==="date"&&/^\d{4}-\d\d-\d\d$/.test(v)?fmtDate(v):v,cells[col.k],{fill:col.fill,lines:col.type==="textarea"?(col.lines||3):1})}
+          if(v){any=true;text(col.type==="date"&&/^\d{4}-\d\d-\d\d$/.test(v)?fmtDate(v):v,cells[col.k],{fill:col.fill,lines:col.type==="textarea"?(col.lines||3):1,fixedFont:!!(descCol&&col.k===descCol.k)})}
         }
         if(any&&R.num&&cells.__num&&!isContinuation)text(String(i+1),cells.__num);
       });
