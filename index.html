@@ -4943,7 +4943,7 @@ async function renderGenericBase(fid,rec){
         if(!sv)continue;try{rowSigs[i]=await normalizeSigForPrint(sv)}catch(e){}}
     }
     if(R){
-      const sourceRows=(rec.rows||[]).slice(0,R.n);
+      const sourceRows=Array.from({length:R.n},(_,i)=>(rec.rows||[])[i]||null);
       const descCol=fid==="F-HSE-07-03"?R.cols.find(col=>col.k==="desc"&&col.type==="textarea"):null;
       const descFirst=new Map(),descMore=new Map(),continuationRows=new Set();
       /* النص الطويل لا يصغّر خطه: يُقسّم على خانات الوصف الفارغة التالية
