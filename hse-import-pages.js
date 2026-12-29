@@ -78,13 +78,12 @@ async function openImport(){
      const up=await assets.upload(blob,{type:"application/pdf"});
      if(!up?.id)throw new Error("خدمة الملفات لم تُرجع معرّف الملف");
      const title=FORM_CODE+" — "+FORM_CATEGORY+" — "+pageNames[i];
-     await dbApi.collection("imported_forms").add({
-      title,name:pageNames[i],formCode:FORM_CODE,formTitle:FORM_CATEGORY,category:FORM_CATEGORY,
-      targetRegister:"MSDS",recordType:"company_form",form:"imported_pdf_page",
-      date:new Date().toISOString().slice(0,10),attachment:up.id,attachmentUrl:up.url||"",
-      contentType:"application/pdf",sizeBytes:blob.size,importBatch:batch,
-      sourceName:prepared.file.name,pageNumber:i+1,totalPages:prepared.total,
-      importedAt:new Date().toISOString(),importedBy:window.SBA?.profile?.username||""
+     await dbApi.collection("records").add({
+      form:FORM_CODE,date:new Date().toISOString().slice(0,10),
+      f:{dept:"HSE",materialName:pageNames[i],importCategory:FORM_CATEGORY,sourceName:prepared.file.name,pageNumber:i+1,totalPages:prepared.total},
+      rows:[],att:[{a:up.id,kind:"document",type:up.contentType||"application/pdf",at:Date.now(),name:title}],
+      importBatch:batch,importedPdfPage:true,importedAt:new Date().toISOString(),
+      createdAt:Date.now(),createdBy:window.SBA?.profile?.id||""
      });
      saved++;
     }catch(e){failed++;errors.push("صفحة "+(i+1)+": "+(e.message||e))}
@@ -98,9 +97,9 @@ async function openImport(){
  $("hseImportedList").onclick=async()=>{
   const box=$("hseImportedListBox");box.textContent="جارٍ التحميل…";
   try{
-   const snap=await new Promise((resolve,reject)=>{let done=false,unsub;unsub=dbApi.collection("imported_forms").onSnapshot(s=>{if(done)return;done=true;unsub?.();resolve((s.docs||[]).map(d=>({id:d.id,...d.data()})))},reject);setTimeout(()=>{if(!done){done=true;unsub?.();resolve([])}},5000)});
-   const rows=snap.filter(x=>x.formCode===FORM_CODE).sort((a,b)=>(b.importedAt||"").localeCompare(a.importedAt||""));
-   box.innerHTML=rows.length?rows.map(x=>'<div class="li"><div class="grow"><b>'+esc(x.title||"نموذج")+'</b><div class="muted">صفحة '+esc(x.pageNumber||"")+' من '+esc(x.totalPages||"")+' · '+esc(x.sourceName||"")+'</div></div><a class="btn sm" href="'+esc(x.attachmentUrl||"")+'" target="_blank" rel="noopener">فتح PDF</a></div>').join(""):'<p class="muted">لا توجد نماذج مستوردة لهذا التصنيف.</p>';
+   const snap=await new Promise((resolve,reject)=>{let done=false,unsub;unsub=dbApi.collection("records").onSnapshot(s=>{if(done)return;done=true;unsub?.();resolve((s.docs||[]).map(d=>({id:d.id,...d.data()})))},reject);setTimeout(()=>{if(!done){done=true;unsub?.();resolve([])}},5000)});
+   const rows=snap.filter(x=>x.form===FORM_CODE&&x.importedPdfPage).sort((a,b)=>(b.importedAt||"").localeCompare(a.importedAt||""));
+   box.innerHTML=rows.length?rows.map(x=>'<div class="li"><div class="grow"><b>'+esc(FORM_CODE+" — "+FORM_CATEGORY+" — "+(x.f?.materialName||"نموذج"))+'</b><div class="muted">صفحة '+esc(x.pageNumber||"")+' من '+esc(x.totalPages||"")+' · '+esc(x.sourceName||"")+'</div></div><a class="btn sm" href="'+esc("#")+'" target="_blank" rel="noopener">افتح السجل</a></div>').join(""):'<p class="muted">لا توجد نماذج مستوردة لهذا التصنيف.</p>';
   }catch(e){box.textContent="تعذّر تحميل القائمة: "+(e.message||e)}
  };
 }
