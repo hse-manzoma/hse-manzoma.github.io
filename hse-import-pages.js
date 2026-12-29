@@ -50,7 +50,7 @@ async function openImport(){
   if(!file){preview.textContent="اختار ملف PDF.";return}
   if(file.type!=="application/pdf"&&!/\.pdf$/i.test(file.name)){preview.textContent="الملف لازم يكون PDF.";return}
   try{
-   const bytes=await file.arrayBuffer(),doc=await PDFLib.PDFDocument.load(bytes,{ignoreEncryption:false}),task=pdfjs.getDocument({data:new Uint8Array(bytes)}),pdf=await task.promise,total=doc.getPageCount();
+   const bytes=await file.arrayBuffer(),doc=await PDFLib.PDFDocument.load(bytes,{ignoreEncryption:false}),task=pdfjs.getDocument({data:new Uint8Array(bytes.slice(0))}),pdf=await task.promise,total=doc.getPageCount();
    if(total!==pdf.numPages)throw new Error("عدد الصفحات غير متطابق");
    const pageNames=[];
    for(let i=1;i<=total;i++){preview.textContent="قراءة أسماء المواد "+i+" من "+total+"…";pageNames.push(guessName(await pageText(pdf,i),i))}
