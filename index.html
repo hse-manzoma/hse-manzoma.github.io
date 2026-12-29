@@ -4945,34 +4945,33 @@ async function renderGenericBase(fid,rec){
       const sourceRows=(rec.rows||[]).slice(0,R.n);
       const descCol=fid==="F-HSE-07-03"?R.cols.find(col=>col.k==="desc"&&col.type==="textarea"):null;
       const descFirst=new Map(),descMore=new Map(),continuationRows=new Set();
-      /* الملاحظة الطويلة تكمل في أول صف وصف فارغ تالٍ داخل الصفحة نفسها،
-         من غير لمس صف مستقل أو ترقيم صف الاستكمال. */
+      /* النص الطويل لا يصغّر خطه: يُقسّم على خانات الوصف الفارغة التالية
+         داخل الصفحة نفسها. خانة الاستكمال لا تأخذ رقم ملاحظة جديدًا،
+         مع الحفاظ على باقي بيانات الصف إن وُجدت. */
       if(descCol){
         for(let i=0;i<sourceRows.length;i++){
           const raw=String(sourceRows[i]?.[descCol.k]||"").trim();
           if(!raw)continue;
           const rect=R.cells[i]?.[descCol.k];if(!rect||(R.cells[i].__page??R.page)!==k)continue;
-          const bh=rect[3]*H,bw=rect[2]*W,maxLines=descCol.lines||4;
-          let fs=Math.min(11*pxPt,bh/maxLines*0.62);
-          const wrap=()=>{x.font=font(fs);return raw.split(/\r?\n/).flatMap(line=>wrapLines(x,line,bw-12))};
-          let lines=wrap();
-          while(lines.length>maxLines&&fs>9){fs-=1;lines=wrap()}
+          const bw=rect[2]*W,maxLines=descCol.lines||4;
+          const fs=11*pxPt;
+          x.font=font(fs);
+          const lines=raw.split(/\r?\n/).flatMap(line=>wrapLines(x,line,bw-12));
           if(lines.length<=maxLines)continue;
           descFirst.set(i,lines.slice(0,maxLines).join("\n"));
-          const rest=lines.slice(maxLines);let next=i+1;
-          while(rest.length&&next<R.n){
+          let offset=maxLines,next=i+1;
+          while(offset<lines.length&&next<R.n){
             const candidate=sourceRows[next],cc=R.cells[next];
-            const occupied=!!candidate&&R.cols.some(col=>{
-              const value=candidate[col.k];
-              return Array.isArray(value)?value.length>0:String(value??"").trim()!=="";
-            });
-            if(!occupied&&cc?.[descCol.k]&&(cc.__page??R.page)===k){
-              descMore.set(next,rest.splice(0,maxLines).join("\n"));
+            const nextRect=cc?.[descCol.k];
+            const descriptionEmpty=!String(candidate?.[descCol.k]??"").trim();
+            if(descriptionEmpty&&nextRect&&(cc.__page??R.page)===k){
+              descMore.set(next,lines.slice(offset,offset+maxLines).join("\n"));
               continuationRows.add(next);
+              offset+=maxLines;
             }
             next++;
           }
-          if(rest.length)console.warn("HSE observation text exceeds available blank continuation rows",fid,i,rest.length);
+          if(offset<lines.length)console.warn("HSE observation text exceeds available blank continuation rows",fid,i,lines.length-offset);
         }
       }
       sourceRows.forEach((row,i)=>{
