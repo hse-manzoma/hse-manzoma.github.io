@@ -1036,7 +1036,7 @@ async function upsert(col,id,data){if(col==="settings"){await db.doc("settings/m
 async function remove(col,id){const k=Object.keys(COLS).find(x=>COLS[x]===col);if((LEG[k]||[]).some(r=>r.id===id))await db.doc(col+"/"+id).set({_deleted:true});else await db.doc(col+"/"+id).delete()}
 const COLS={actions:"actions",tasks:"tasks",equipment:"equipment",contractors:"contractors",records:"records",employees:"employees",items:"ppe_items",moves:"ppe_moves",permits:"permits",kpi:"kpi_entries",att:"attendance",leaves:"leaves",inspections:"inspections",fireext:"fireext",firstaid:"firstaid",teamalerts:"teamalerts"};
 /* ============================================================
-   8.9.233 — التنزيل بقى مستقل عن محوّل السيرفر.
+   8.9.234 — استكمال وصف الملاحظة في الطباعة عن محوّل السيرفر.
    قبل كده كل تنزيل كان بيعدي على window.claude.use("downloads") اللي
    بيستنى اتصال السيرفر — فلو الاتصال اتأخر أو الكائن مارجعش، التنزيل
    كان بيفشل ويرمي «التنزيل مش متاح». دلوقتي بينزّل من المتصفح مباشرة،
