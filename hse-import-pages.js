@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let dbApi=null,assets=null,PDFLib=null,pdfjs=null,prepared=null;
+let dbApi=null,assets=null,PDFLib=null,pdfjs=null,JSZip=null,prepared=null;
 const FORM_CODE="F-HSE-11-02";
 const FORM_CATEGORY="MSDS — بيانات سلامة المواد";
 const esc=s=>typeof window.esc==="function"?window.esc(String(s??"")):String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -12,7 +12,8 @@ async function deps(){
  if(!assets)assets=await window.claude.use("assets");
  if(!window.PDFLib)await script("https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js");
  if(!window.pdfjsLib)await script("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
- PDFLib=window.PDFLib;pdfjs=window.pdfjsLib;
+ if(!window.JSZip)await script("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js");
+ PDFLib=window.PDFLib;pdfjs=window.pdfjsLib;JSZip=window.JSZip;
  pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 }
 function isAllowed(){try{return typeof isAdmin==="function"&&isAdmin()||["admin","hse"].includes(String(window.SBA?.profile?.role||"").toLowerCase())||(typeof can==="function"&&can("export.bulk"))}catch(e){return false}}
@@ -61,48 +62,66 @@ async function openImport(){
  prepared=null;
  openSheet("استيراد نماذج PDF مجمّعة",`
  <div class="banner">كل صفحة تتحول إلى PDF مستقل داخل تصنيف واحد. التصنيف والسجل المستهدف ثابتان: <b>${FORM_CODE} — ${FORM_CATEGORY}</b>. راجع أسماء المواد وعدّلها قبل التأكيد.</div>
- <div class="field full"><label>ملف PDF المجمع</label><input id="hseImportFile" type="file" accept="application/pdf,.pdf"></div>
- <div id="hseImportPreview" class="muted" style="margin-top:10px">اختار ملف PDF لقراءة عدد الصفحات وأسماء المواد.</div>
+ <div class="field full"><label>ملف PDF المجمع</label><input id="hseImportFile" type="file" accept="application/pdf,.pdf,.zip,application/zip"></div>
+ <div id="hseImportPreview" class="muted" style="margin-top:10px">اختار ملف PDF مجمع أو ZIP يحتوي على ملفات PDF منفصلة.</div>
  <div id="hseImportNames" style="max-height:42vh;overflow:auto;margin-top:8px"></div>
  <div id="hseImportProgress" class="muted" style="margin-top:10px"></div>
  <div class="field full"><button class="btn" type="button" id="hseImportedList">عرض النماذج المستوردة سابقًا</button><div id="hseImportedListBox"></div><button class="btn danger" type="button" id="hseDeleteOldMSDS" style="margin-top:10px">حذف جميع سجلات MSDS السابقة</button><div class="muted">يحذف سجلات F-HSE-11-02 وملفات PDF المرفقة بها فقط، ولا يحذف تعريف النموذج الأصلي.</div></div>`,null,"تأكيد الرفع والتحويل");
  const f=$("hseImportFile"),preview=$("hseImportPreview"),names=$("hseImportNames");
  f.onchange=async()=>{
   const file=f.files?.[0];prepared=null;names.innerHTML="";
-  if(!file){preview.textContent="اختار ملف PDF.";return}
-  if(file.type!=="application/pdf"&&!/\.pdf$/i.test(file.name)){preview.textContent="الملف لازم يكون PDF.";return}
+  if(!file){preview.textContent="اختار ملف PDF أو ZIP.";return}
   try{
-   const bytes=await file.arrayBuffer(),doc=await PDFLib.PDFDocument.load(bytes,{ignoreEncryption:false}),task=pdfjs.getDocument({data:new Uint8Array(bytes.slice(0))}),pdf=await task.promise,total=doc.getPageCount();
-   if(total!==pdf.numPages)throw new Error("عدد الصفحات غير متطابق");
+   let entries=[];
+   if(/\.zip$/i.test(file.name)||file.type==="application/zip"||file.type==="application/x-zip-compressed"){
+    const zip=await JSZip.loadAsync(file);
+    const pdfEntries=Object.values(zip.files).filter(x=>!x.dir&&/\.pdf$/i.test(x.name)).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:"base"}));
+    if(!pdfEntries.length)throw new Error("ملف ZIP لا يحتوي على ملفات PDF");
+    for(let i=0;i<pdfEntries.length;i++){
+     preview.textContent="قراءة الملف "+(i+1)+" من "+pdfEntries.length+"…";
+     const bytes=await pdfEntries[i].async("uint8array"),d=await PDFLib.PDFDocument.load(bytes,{ignoreEncryption:false});
+     if(d.getPageCount()!==1)throw new Error(pdfEntries[i].name+" يجب أن يحتوي على صفحة واحدة فقط");
+     entries.push({bytes,name:pdfEntries[i].name});
+    }
+   }else{
+    if(file.type!=="application/pdf"&&!/\.pdf$/i.test(file.name))throw new Error("اختار PDF أو ZIP يحتوي على ملفات PDF");
+    const bytes=new Uint8Array(await file.arrayBuffer()),doc=await PDFLib.PDFDocument.load(bytes,{ignoreEncryption:false});
+    const task=pdfjs.getDocument({data:bytes.slice()}),pdf=await task.promise,total=doc.getPageCount();
+    if(total!==pdf.numPages)throw new Error("عدد الصفحات غير متطابق");
+    for(let i=0;i<total;i++){const one=await PDFLib.PDFDocument.create(),[page]=await one.copyPages(doc,[i]);one.addPage(page);entries.push({bytes:await one.save(),name:file.name+" — صفحة "+(i+1)})}
+   }
    const pageNames=[];
-   for(let i=1;i<=total;i++){preview.textContent="قراءة أسماء المواد "+i+" من "+total+"…";pageNames.push(guessName(await pageText(pdf,i),i))}
-   prepared={file,bytes,total,pageNames};
-   preview.textContent="تمت قراءة "+total+" صفحة. كل صفحة ستُحفظ كنموذج مستقل.";
-   names.innerHTML=pageNames.map((v,i)=>'<div class="field full" style="margin:6px 0"><label>اسم المادة — صفحة '+(i+1)+'</label><input data-page-name="'+i+'" value="'+esc(v)+'"></div>').join("");
-  }catch(e){preview.textContent="تعذرت قراءة الملف: "+(e.message||e)+". تأكد أنه PDF سليم وغير محمي بكلمة مرور."}
+   for(let i=0;i<entries.length;i++){
+    preview.textContent="قراءة أسماء المواد "+(i+1)+" من "+entries.length+"…";
+    let txt="";try{const task=pdfjs.getDocument({data:entries[i].bytes.slice()});const pdf=await task.promise;txt=await pageText(pdf,1)}catch(e){}
+    pageNames.push(guessName(txt,i+1));
+   }
+   prepared={file,entries,total:entries.length,pageNames};
+   preview.textContent="تمت قراءة "+entries.length+" ملف PDF. كل ملف سيُحفظ كسجل مستقل. راجع الأسماء قبل التأكيد.";
+   names.innerHTML=pageNames.map((v,i)=>'<div class="field full" style="margin:6px 0"><label>اسم المادة — ملف '+(i+1)+' ('+esc(entries[i].name)+')</label><input data-page-name="'+i+'" value="'+esc(v)+'"></div>').join("");
+  }catch(e){preview.textContent="تعذرت قراءة الملف: "+(e.message||e)+". تأكد من سلامة ملفات PDF وعدم حمايتها بكلمة مرور."}
  };
  $("shForm")?.addEventListener("submit",async ev=>{
   if(!f.files?.[0])return;
   ev.preventDefault();ev.stopImmediatePropagation();
-  if(!prepared||prepared.file!==f.files[0]){toast("اختار ملف PDF سليم وانتظر اكتمال المعاينة");return}
+  if(!prepared||prepared.file!==f.files[0]){toast("اختار ملف PDF أو ZIP سليم وانتظر اكتمال المعاينة");return}
   const pageNames=[...names.querySelectorAll("[data-page-name]")].map((x,i)=>cleanName(x.value)||("مادة رقم "+(i+1)));
   if(pageNames.length!==prepared.total){toast("راجع أسماء جميع الصفحات");return}
   const progress=$("hseImportProgress"),btn=$("shForm")?.querySelector('button[type="submit"]');
   if(btn)btn.disabled=true;
   let saved=0,failed=0,errors=[];
   try{
-   const source=await PDFLib.PDFDocument.load(prepared.bytes),batch="msds-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);
+   const batch="msds-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);
    progress.textContent="بدأ الرفع والحفظ: 0 من "+prepared.total;
    for(let i=0;i<prepared.total;i++){
     try{
-     const one=await PDFLib.PDFDocument.create(),[page]=await one.copyPages(source,[i]);one.addPage(page);
-     const blob=new Blob([await one.save()],{type:"application/pdf"});
+     const blob=new Blob([prepared.entries[i].bytes],{type:"application/pdf"});
      const up=await assets.upload(blob,{type:"application/pdf"});
      if(!up?.id)throw new Error("خدمة الملفات لم تُرجع معرّف الملف");
      const title=FORM_CODE+" — "+FORM_CATEGORY+" — "+pageNames[i];
      await dbApi.collection("records").add({
       form:FORM_CODE,date:new Date().toISOString().slice(0,10),
-      f:{dept:"HSE",materialName:pageNames[i],importCategory:FORM_CATEGORY,sourceName:prepared.file.name,pageNumber:i+1,totalPages:prepared.total},
+      f:{dept:"HSE",materialName:pageNames[i],importCategory:FORM_CATEGORY,sourceName:prepared.entries[i].name,pageNumber:i+1,totalPages:prepared.total},
       rows:[],att:[{a:up.id,kind:"signed",type:"application/pdf",at:Date.now(),name:title}],
       importBatch:batch,importedPdfPage:true,importedAt:new Date().toISOString(),
       createdAt:Date.now(),createdBy:window.SBA?.profile?.id||""
