@@ -43,7 +43,7 @@ async function openImport(){
  <div id="hseImportPreview" class="muted" style="margin-top:10px">اختار ملف PDF لقراءة عدد الصفحات وأسماء المواد.</div>
  <div id="hseImportNames" style="max-height:42vh;overflow:auto;margin-top:8px"></div>
  <div id="hseImportProgress" class="muted" style="margin-top:10px"></div>
- <div class="field full"><button class="btn" type="button" id="hseImportedList">عرض النماذج المستوردة سابقًا</button><div id="hseImportedListBox"></div></div>`,null,"تأكيد الرفع والتحويل");
+ <div class="field full"><button class="btn" type="button" id="hseImportedList">عرض النماذج المستوردة سابقًا</button><div id="hseImportedListBox"></div><button class="btn danger" type="button" id="hseDeleteOldMSDS" style="margin-top:10px">حذف جميع سجلات MSDS السابقة</button><div class="muted">يحذف سجلات F-HSE-11-02 وملفات PDF المرفقة بها فقط، ولا يحذف تعريف النموذج الأصلي.</div></div>`,null,"تأكيد الرفع والتحويل");
  const f=$("hseImportFile"),preview=$("hseImportPreview"),names=$("hseImportNames");
  f.onchange=async()=>{
   const file=f.files?.[0];prepared=null;names.innerHTML="";
@@ -94,6 +94,26 @@ async function openImport(){
   }catch(e){console.error("MSDS PDF import",e);progress.textContent="فشل الاستيراد: "+(e.message||e);toast("الاستيراد لم يكتمل")}
   finally{if(btn)btn.disabled=false}
  },{capture:true});
+ $("hseDeleteOldMSDS").onclick=async()=>{
+  if(!confirm("تأكيد نهائي: سيتم حذف جميع سجلات F-HSE-11-02 الحالية وملفاتها المرفقة. لا يمكن التراجع عن الحذف. هل تريد المتابعة؟"))return;
+  const btn=$("hseDeleteOldMSDS"),box=$("hseImportedListBox");btn.disabled=true;box.textContent="جارٍ فحص سجلات MSDS…";
+  let removed=0,failed=0,filesRemoved=0;
+  try{
+   const rows=await new Promise((resolve,reject)=>{let done=false,unsub;unsub=dbApi.collection("records").onSnapshot(s=>{if(done)return;done=true;unsub?.();resolve((s.docs||[]).map(d=>({id:d.id,...d.data()})))},reject);setTimeout(()=>{if(!done){done=true;unsub?.();reject(new Error("انتهت مهلة قراءة السجلات"))}},12000)});
+   const targets=rows.filter(x=>x.form===FORM_CODE);
+   box.textContent="تم العثور على "+targets.length+" سجل MSDS. جارٍ الحذف…";
+   for(const rec of targets){
+    try{
+     for(const a of (rec.att||[])){if(a?.a){try{await assets.delete(a.a);filesRemoved++}catch(e){console.warn("MSDS asset cleanup",e)}}}
+     await dbApi.doc("records/"+rec.id).delete();removed++;
+    }catch(e){failed++;console.error("MSDS record delete",rec.id,e)}
+    box.textContent="تم حذف "+removed+" من "+targets.length+" — تعذّر حذف "+failed;
+   }
+   box.innerHTML="<b>"+(failed?"انتهى الحذف مع أخطاء.":"تم حذف سجلات MSDS السابقة.")+"</b><br>السجلات المحذوفة: "+removed+"<br>الملفات المرفقة التي حُذفت: "+filesRemoved+"<br>تعذّر حذف: "+failed;
+   toast("حذف "+removed+" سجل MSDS");
+  }catch(e){box.textContent="فشل تنفيذ الحذف: "+(e.message||e);toast("تعذّر حذف سجلات MSDS")}
+  finally{btn.disabled=false}
+ };
  $("hseImportedList").onclick=async()=>{
   const box=$("hseImportedListBox");box.textContent="جارٍ التحميل…";
   try{
