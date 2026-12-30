@@ -148,7 +148,7 @@ async function openImport(){
 
 /* أدوات خاصة بكل سجل MSDS داخل شاشة السجل */
 async function addMSDSRecordTools(id){
- const r=(window.S?.records||[]).find(x=>x.id===id);
+ const r=((typeof S!=="undefined"&&S.records)||[]).find(x=>x.id===id);
  const act=document.querySelector("#pvRoot #pvAct")||document.querySelector("#pvAct");
  if(!r||r.form!==FORM_CODE||!act||act.querySelector("[data-msds-tools]"))return;
  const box=document.createElement("div");box.dataset.msdsTools="1";box.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;direction:rtl";
