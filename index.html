@@ -5774,6 +5774,34 @@ async function printRecord(id){
   let r=S.records.find(x=>x.id===id);for(let i=0;!r&&i<10;i++){await new Promise(z=>setTimeout(z,200));r=S.records.find(x=>x.id===id)}
   if(!r){toast("السجل مش موجود");return}
   if(!recVisible(r)){toast("السجل ده مش من اختصاصك");return}
+  /* MSDS: اعرض ملف PDF المرفق نفسه، وليس قالب النموذج الفارغ. */
+  if(r.form==="F-HSE-11-02"){
+    const attachments=Array.isArray(r.att)?r.att:[];
+    const pdf=attachments.find(x=>x&&x.a&&(/pdf/i.test(String(x.type||x.contentType||""))||/\.pdf$/i.test(String(x.name||""))));
+    if(pdf){
+      try{
+        if(typeof window.SBA?.signed!=="function")throw new Error("خدمة الملفات غير جاهزة");
+        const signedUrl=await window.SBA.signed(pdf.a);
+        const response=await fetch(signedUrl);
+        if(!response.ok)throw new Error("تعذّر جلب الملف الأصلي (HTTP "+response.status+")");
+        const blob=await response.blob();
+        if(!blob.size)throw new Error("الملف الأصلي فارغ");
+        const head=new Uint8Array(await blob.slice(0,5).arrayBuffer());
+        if(String.fromCharCode(...head)!=="%PDF-")throw new Error("المرفق المحفوظ ليس ملف PDF صالحاً");
+        const objectUrl=URL.createObjectURL(blob.type==="application/pdf"?blob:new Blob([blob],{type:"application/pdf"}));
+        document.getElementById("hseOriginalPdfViewer")?.remove();
+        const root=document.createElement("div");root.id="hseOriginalPdfViewer";
+        root.style.cssText="position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.94);display:flex;flex-direction:column;padding:12px;gap:8px";
+        const bar=document.createElement("div");bar.style.cssText="display:flex;align-items:center;gap:8px;direction:rtl;color:#fff;flex-wrap:wrap";
+        const title=document.createElement("b");title.textContent=r.f?.materialName||pdf.name||"ملف MSDS الأصلي";title.style.flex="1";
+        const link=document.createElement("a");link.className="btn primary";link.href=objectUrl;link.download=(pdf.name||"MSDS.pdf").replace(/[\\/:*?"<>|]/g,"_");link.textContent="⬇ تحميل PDF الأصلي";
+        const open=document.createElement("a");open.className="btn";open.href=objectUrl;open.target="_blank";open.rel="noopener";open.textContent="فتح في نافذة جديدة";
+        const close=document.createElement("button");close.className="btn danger";close.textContent="إغلاق";close.onclick=()=>{root.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),60000)};
+        const frame=document.createElement("iframe");frame.src=objectUrl;frame.title="ملف PDF الأصلي";frame.style.cssText="width:100%;flex:1;min-height:0;border:0;background:#fff;border-radius:8px";
+        bar.append(title,link,open,close);root.append(bar,frame);document.body.append(root);return;
+      }catch(e){console.error("MSDS original attachment",e);toast("تعذّر عرض/تحميل PDF الأصلي: "+(e.message||e));return}
+    }
+  }
   const spec=(await spec2(r.form));const personalSig=await mySig();await sigData();
   /* اعتماد واحد بس للسجل: لو اتراجع واتعتمد، أو لو انت موقّع عليه كطرف،
      ما يظهرش زرار «اعتماد بتوقيعي» تاني. */
