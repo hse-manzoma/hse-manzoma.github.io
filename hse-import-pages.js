@@ -95,7 +95,9 @@ async function openImport(){
    for(let i=0;i<entries.length;i++){
     preview.textContent="قراءة أسماء المواد "+(i+1)+" من "+entries.length+"…";
     let txt="";try{const task=pdfjs.getDocument({data:entries[i].bytes.slice()});const pdf=await task.promise;txt=await pageText(pdf,1)}catch(e){}
-    const match=entries[i].name.match(/MSDS[_ -]?(\\d{1,2})\\.pdf$/i);\n    const known=match?KNOWN_MSDS_NAMES[Number(match[1])-1]:null;\n    pageNames.push(known||guessName(txt,i+1));
+    const match=entries[i].name.match(/MSDS[_ -]?(\d{1,2})\.pdf$/i);
+    const known=match?KNOWN_MSDS_NAMES[Number(match[1])-1]:null;
+    pageNames.push(known||guessName(txt,i+1));
    }
    prepared={file,entries,total:entries.length,pageNames};
    preview.textContent="تمت قراءة "+entries.length+" ملف PDF. كل ملف سيُحفظ كسجل مستقل. راجع الأسماء قبل التأكيد.";
