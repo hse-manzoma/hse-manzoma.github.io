@@ -5336,6 +5336,24 @@ function empDatalist2(){return `<datalist id="empListAll">${activeEmps().map(e=>
 async function printRecord_orig(id){
   let r=S.records.find(x=>x.id===id);for(let i=0;!r&&i<10;i++){await new Promise(z=>setTimeout(z,200));r=S.records.find(x=>x.id===id)}
   if(!r){toast("السجل مش موجود");return}
+  /* Imported MSDS pages are source PDFs: bypass the blank form renderer entirely. */
+  if(r.form==="F-HSE-11-02"&&r.importedPdfPage){
+    try{
+      const a=(r.att||[]).find(x=>x&&x.a&&(/pdf/i.test(x.type||"")||/\.pdf$/i.test(x.name||"")));
+      if(!a)throw new Error("المرفق الأصلي غير موجود داخل هذا السجل");
+      if(typeof window.SBA?.signed!=="function")throw new Error("خدمة الملفات غير جاهزة");
+      const url=await window.SBA.signed(a.a);
+      document.getElementById("hseOriginalPdfViewer")?.remove();
+      const root=document.createElement("div");root.id="hseOriginalPdfViewer";
+      root.style.cssText="position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.92);display:flex;flex-direction:column;padding:12px;gap:8px";
+      const bar=document.createElement("div");bar.style.cssText="display:flex;align-items:center;gap:8px;direction:rtl;color:#fff;flex-wrap:wrap";
+      const title=document.createElement("b");title.textContent=r.f?.materialName||"ملف MSDS الأصلي";title.style.flex="1";
+      const link=document.createElement("a");link.className="btn";link.href=url;link.target="_blank";link.rel="noopener";link.textContent="فتح PDF في نافذة جديدة";
+      const close=document.createElement("button");close.className="btn danger";close.textContent="إغلاق";close.onclick=()=>root.remove();
+      const frame=document.createElement("iframe");frame.src=url;frame.title="ملف PDF الأصلي";frame.style.cssText="width:100%;flex:1;min-height:0;border:0;background:#fff;border-radius:8px";
+      bar.append(title,link,close);root.append(bar,frame);document.body.append(root);return;
+    }catch(e){console.error("MSDS original attachment",e);toast("تعذّر عرض PDF الأصلي: "+(e.message||e));return}
+  }
   const spec=(await spec2(r.form));let pages=null;
   openSheet(`طباعة ${spec.title}`,`<div id="pvw" class="pvw"><div class="empty">بيجهّز النموذج…</div></div>`,async()=>{
     if(!pages)return "النموذج لسه بيجهز";const dl=await dlPort();if(!dl)return "التنزيل مش متاح هنا. حدّث الصفحة";
