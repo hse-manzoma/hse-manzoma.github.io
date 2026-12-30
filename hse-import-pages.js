@@ -5,6 +5,7 @@ const $=id=>document.getElementById(id);
 let dbApi=null,assets=null,PDFLib=null,pdfjs=null,JSZip=null,prepared=null;
 const FORM_CODE="F-HSE-11-02";
 const FORM_CATEGORY="MSDS — بيانات سلامة المواد";
+const KNOWN_MSDS_NAMES=["بنزين","سولار","ثنر","ألواح فوم","سيكا ديور 30","أديبوند 65","إسبراي فوم","سيكا جراوت 114","كريستول إنترنال (KIM)","أسطوانات أكسجين مضغوطة","غاز بوتاجاز","ألوان الدهانات","أنتي كربونيشن","زيت موبيل 5W-40","زيت موبيل هيدروليك","سيكا ريب","تنر","معجون تشطيب — Finish Putty","بودرة السيليكا","زيت محركات فالفولين","طلاء هارد توب","معجون سيتوكس إتش","أنتي سول — Antisol","زيت محركات","زيت موبيل 68 هيدروليك","دهان مائي JOTUN Fenomastic 5422","برايمر","X-Form-WB"];
 const esc=s=>typeof window.esc==="function"?window.esc(String(s??"")):String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 async function script(src){return new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error("تعذّر تحميل مكتبة معالجة PDF"));document.head.appendChild(s)})}
 async function deps(){
@@ -94,7 +95,7 @@ async function openImport(){
    for(let i=0;i<entries.length;i++){
     preview.textContent="قراءة أسماء المواد "+(i+1)+" من "+entries.length+"…";
     let txt="";try{const task=pdfjs.getDocument({data:entries[i].bytes.slice()});const pdf=await task.promise;txt=await pageText(pdf,1)}catch(e){}
-    pageNames.push(guessName(txt,i+1));
+    const match=entries[i].name.match(/MSDS[_ -]?(\\d{1,2})\\.pdf$/i);\n    const known=match?KNOWN_MSDS_NAMES[Number(match[1])-1]:null;\n    pageNames.push(known||guessName(txt,i+1));
    }
    prepared={file,entries,total:entries.length,pageNames};
    preview.textContent="تمت قراءة "+entries.length+" ملف PDF. كل ملف سيُحفظ كسجل مستقل. راجع الأسماء قبل التأكيد.";
