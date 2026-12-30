@@ -234,3 +234,5 @@ function installMSDSTools(){
 }
 const timer=setInterval(()=>{mount();installMSDSTools();if($("hseImportPagesBtn")){}},1200);setTimeout(()=>clearInterval(timer),60000);
 })();
+
+// Retry GitHub Pages deployment after Actions runner recovery.
