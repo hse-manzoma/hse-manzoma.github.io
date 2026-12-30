@@ -81,7 +81,7 @@ async function openImport(){
      await dbApi.collection("records").add({
       form:FORM_CODE,date:new Date().toISOString().slice(0,10),
       f:{dept:"HSE",materialName:pageNames[i],importCategory:FORM_CATEGORY,sourceName:prepared.file.name,pageNumber:i+1,totalPages:prepared.total},
-      rows:[],att:[{a:up.id,kind:"document",type:up.contentType||"application/pdf",at:Date.now(),name:title}],
+      rows:[],att:[{a:up.id,kind:"signed",type:"application/pdf",at:Date.now(),name:title}],
       importBatch:batch,importedPdfPage:true,importedAt:new Date().toISOString(),
       createdAt:Date.now(),createdBy:window.SBA?.profile?.id||""
      });
