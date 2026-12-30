@@ -181,7 +181,31 @@ async function addMSDSRecordTools(id){
 }
 function installMSDSTools(){
  const orig=window.printRecord;if(typeof orig==="function"&&!orig.__msdsWrapped){
-  const wrapped=async function(id){const v=await orig.apply(this,arguments);setTimeout(()=>addMSDSRecordTools(id),350);return v};
+  const wrapped=async function(id){
+   const rec=(window.S?.records||[]).find(x=>x.id===id);
+   /* Imported pages must display the original attached PDF, not the blank form template. */
+   if(rec?.form===FORM_CODE&&rec.importedPdfPage){
+    try{
+     const att=(rec.att||[]).find(x=>x?.a&&(/pdf/i.test(x.type||"")||/\.pdf$/i.test(x.name||"")));
+     if(!att)throw new Error("ملف PDF الأصلي غير مرتبط بهذا السجل");
+     const signed=window.SBA?.signed;
+     if(typeof signed!=="function")throw new Error("خدمة عرض الملفات غير متاحة");
+     const url=await signed(att.a);
+     document.getElementById("hseOriginalPdfViewer")?.remove();
+     const root=document.createElement("div");root.id="hseOriginalPdfViewer";
+     root.style.cssText="position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.88);display:flex;flex-direction:column;padding:12px;gap:8px";
+     const bar=document.createElement("div");bar.style.cssText="display:flex;gap:8px;align-items:center;justify-content:space-between;color:white;direction:rtl;flex-wrap:wrap";
+     const label=document.createElement("b");label.textContent=rec.f?.materialName||"نموذج MSDS أصلي";
+     const close=document.createElement("button");close.className="btn danger";close.textContent="إغلاق";close.onclick=()=>root.remove();
+     const open=document.createElement("a");open.className="btn";open.textContent="فتح PDF";open.href=url;open.target="_blank";open.rel="noopener";
+     bar.append(label,open,close);
+     const frame=document.createElement("iframe");frame.src=url;frame.title="ملف MSDS الأصلي";frame.style.cssText="border:0;background:white;flex:1;width:100%;min-height:0;border-radius:8px";
+     root.append(bar,frame);document.body.appendChild(root);
+     return;
+    }catch(e){console.error("MSDS original PDF viewer",e);toast("تعذّر عرض الملف الأصلي: "+(e.message||e));return}
+   }
+   const v=await orig.apply(this,arguments);setTimeout(()=>addMSDSRecordTools(id),350);return v
+  };
   wrapped.__msdsWrapped=true;window.printRecord=wrapped;
  }
 }
