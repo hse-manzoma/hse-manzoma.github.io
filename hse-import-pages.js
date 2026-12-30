@@ -145,5 +145,45 @@ async function openImport(){
   }catch(e){box.textContent="تعذّر تحميل القائمة: "+(e.message||e)}
  };
 }
-const timer=setInterval(()=>{mount();if($("hseImportPagesBtn"))clearInterval(timer)},1200);setTimeout(()=>clearInterval(timer),60000);
+
+/* أدوات خاصة بكل سجل MSDS داخل شاشة السجل */
+async function addMSDSRecordTools(id){
+ const r=(window.S?.records||[]).find(x=>x.id===id);
+ const act=document.querySelector("#pvRoot #pvAct")||document.querySelector("#pvAct");
+ if(!r||r.form!==FORM_CODE||!act||act.querySelector("[data-msds-tools]"))return;
+ const box=document.createElement("div");box.dataset.msdsTools="1";box.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;direction:rtl";
+ const dl=document.createElement("button");dl.type="button";dl.className="btn primary";dl.textContent="⬇ تحميل نموذج PDF";dl.onclick=()=>window.printRecord?.(id);
+ const up=document.createElement("button");up.type="button";up.className="btn";up.textContent="📎 إضافة PDF للسجل";
+ const del=document.createElement("button");del.type="button";del.className="btn danger";del.textContent="🗑 حذف هذا السجل";
+ box.append(dl,up,del);act.prepend(box);
+ up.onclick=async()=>{
+  if(!isAllowed()){toast("رفع المرفقات متاح للأدمن وأخصائي السلامة");return}
+  const inp=document.createElement("input");inp.type="file";inp.accept="application/pdf,.pdf";inp.onchange=async()=>{
+   const file=inp.files?.[0];if(!file)return;if(file.type!=="application/pdf"&&!/\.pdf$/i.test(file.name)){toast("اختار ملف PDF فقط");return}
+   try{await deps();up.disabled=true;up.textContent="جارٍ رفع PDF…";
+    const asset=await assets.upload(file,{type:"application/pdf"});if(!asset?.id)throw new Error("لم يتم استلام معرّف الملف");
+    const cur=(window.S?.records||[]).find(x=>x.id===id)||r;
+    const next={...cur,att:[...(cur.att||[]),{a:asset.id,kind:"signed",type:"application/pdf",at:Date.now(),name:file.name}]};
+    await dbApi.doc("records/"+id).set(next);
+    toast("تم إرفاق PDF بالسجل");box.remove();setTimeout(()=>window.printRecord?.(id),250);
+   }catch(e){console.error(e);toast("فشل رفع PDF: "+(e.message||e))}
+   finally{up.disabled=false;up.textContent="📎 إضافة PDF للسجل"}
+  };inp.click();
+ };
+ del.onclick=async()=>{
+  if(!isAllowed()){toast("حذف السجلات متاح للأدمن وأخصائي السلامة");return}
+  if(!confirm("حذف سجل MSDS هذا وجميع مرفقاته؟ لا يمكن التراجع."))return;
+  try{await deps();del.disabled=true;const cur=(window.S?.records||[]).find(x=>x.id===id)||r;
+   for(const a of (cur.att||[])){if(a?.a){try{await assets.delete(a.a)}catch(e){console.warn(e)}}}
+   await dbApi.doc("records/"+id).delete();toast("تم حذف السجل ومرفقاته");document.querySelector("#pvRoot .x, #pvRoot [data-close]")?.click();
+  }catch(e){console.error(e);toast("تعذّر حذف السجل: "+(e.message||e));del.disabled=false}
+ };
+}
+function installMSDSTools(){
+ const orig=window.printRecord;if(typeof orig==="function"&&!orig.__msdsWrapped){
+  const wrapped=async function(id){const v=await orig.apply(this,arguments);setTimeout(()=>addMSDSRecordTools(id),350);return v};
+  wrapped.__msdsWrapped=true;window.printRecord=wrapped;
+ }
+}
+const timer=setInterval(()=>{mount();installMSDSTools();if($("hseImportPagesBtn")){}},1200);setTimeout(()=>clearInterval(timer),60000);
 })();
