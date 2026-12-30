@@ -18,24 +18,43 @@ async function deps(){
  pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 }
 function isAllowed(){try{return typeof myAccess==="function"&&myAccess()?.role==="admin"}catch(e){return false}}
-async function deleteOldMSDS(){
- if(!isAllowed()){toast("الحذف متاح للأدمن وأخصائي السلامة فقط");return}
- if(!confirm("تأكيد نهائي: سيتم حذف كل سجلات MSDS ذات الكود F-HSE-11-02 وملفاتها المرفقة فقط. لا يمكن التراجع. متابعة؟"))return;
+async function openDeleteRecords(){
+ if(!isAllowed()){toast("حذف السجلات متاح للأدمن فقط");return}
  try{
   await deps();
   const rows=await new Promise((resolve,reject)=>{let done=false,unsub;unsub=dbApi.collection("records").onSnapshot(s=>{if(done)return;done=true;unsub?.();resolve((s.docs||[]).map(d=>({id:d.id,...d.data()})))},reject);setTimeout(()=>{if(!done){done=true;unsub?.();reject(new Error("انتهت مهلة قراءة السجلات"))}},12000)});
-  const targets=rows.filter(x=>x.form===FORM_CODE);
-  if(!targets.length){toast("لا توجد سجلات MSDS سابقة للحذف");return}
-  if(!confirm("تم العثور على "+targets.length+" سجل MSDS. تأكيد حذفها وملفاتها؟"))return;
-  let removed=0,failed=0,files=0;
-  for(const rec of targets){
-   try{
-    for(const a of (rec.att||[])){if(a?.a){try{await assets.delete(a.a);files++}catch(e){console.warn("asset delete",e)}}}
-    await dbApi.doc("records/"+rec.id).delete();removed++;
-   }catch(e){failed++;console.error("MSDS delete",rec.id,e)}
-  }
-  toast("حذف "+removed+" سجل MSDS · ملفات مرفقة "+files+" · تعذّر "+failed);
- }catch(e){console.error(e);toast("تعذّر الحذف: "+(e.message||e))}
+  rows.sort((a,b)=>String(b.date||b.createdAt||"").localeCompare(String(a.date||a.createdAt||"")));
+  if(!rows.length){toast("لا توجد سجلات");return}
+  const label=r=>[r.form||"بدون كود",r.f?.materialName||r.f?.title||r.f?.name||r.f?.subject||"",r.date||""].filter(Boolean).join(" · ");
+  openSheet("تحديد السجلات المراد حذفها",`
+   <div class="banner">حدد السجلات المطلوبة فقط. لن يتم حذف أي سجل غير محدد. الحذف نهائي، وسيتم حذف مرفقات السجل المحدد بعد حذف السجل بنجاح.</div>
+   <div class="field full"><label>بحث بالكود أو اسم السجل أو التاريخ</label><input id="hseDeleteSearch" type="search" placeholder="اكتب للبحث…"></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button type="button" class="btn sm" id="hseSelectVisible">تحديد الظاهر</button><button type="button" class="btn sm" id="hseClearSelected">إلغاء التحديد</button><b id="hseSelectedCount" class="muted" style="margin:auto 0">المحدد: 0</b></div>
+   <div id="hseDeleteList" style="max-height:48vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px">
+   ${rows.map((r,i)=>'<label class="li hse-delete-row" data-search="'+esc((label(r)+" "+r.id).toLowerCase())+'" style="display:flex;gap:9px;align-items:center;cursor:pointer"><input type="checkbox" name="hseDeleteRecord" value="'+esc(r.id)+'" style="width:19px;height:19px;flex:0 0 19px"><span class="grow"><b>'+esc(label(r)||("سجل "+(i+1)))+'</b><small class="muted" style="display:block;overflow-wrap:anywhere">'+esc(r.id)+'</small></span></label>').join("")}
+   </div><div id="hseDeleteStatus" class="muted" style="margin-top:8px"></div>`,async(fd,form)=>{
+    const ids=[...form.querySelectorAll('input[name="hseDeleteRecord"]:checked')].map(x=>x.value);
+    if(!ids.length)return "حدد سجلًا واحدًا على الأقل";
+    if(!confirm("تأكيد حذف "+ids.length+" سجل محدد؟ لا يمكن التراجع عن الحذف."))return "تم إلغاء الحذف";
+    const btn=form.querySelector('button[type="submit"]');if(btn)btn.disabled=true;
+    let removed=0,failed=0,files=0;
+    for(const id of ids){
+     const rec=rows.find(x=>x.id===id);if(!rec)continue;
+     try{
+      await dbApi.doc("records/"+id).delete();removed++;
+      for(const a of (rec.att||[])){if(a?.a){try{await assets.delete(a.a);files++}catch(e){console.warn("record attachment cleanup",id,e)}}}
+     }catch(e){failed++;console.error("record delete",id,e)}
+    }
+    toast("حذف "+removed+" سجل · مرفقات محذوفة "+files+" · تعذّر "+failed);
+    return null;
+   },"حذف المحدد");
+  const form=$("shForm"),search=$("hseDeleteSearch"),list=$("hseDeleteList"),count=$("hseSelectedCount");
+  const update=()=>{const chosen=list.querySelectorAll('input[name="hseDeleteRecord"]:checked').length;count.textContent="المحدد: "+chosen};
+  list.addEventListener("change",update);
+  search.addEventListener("input",()=>{const q=search.value.trim().toLowerCase();list.querySelectorAll(".hse-delete-row").forEach(el=>el.hidden=!!q&&!el.dataset.search.includes(q))});
+  $("hseSelectVisible").onclick=()=>{list.querySelectorAll(".hse-delete-row").forEach(el=>{if(!el.hidden)el.querySelector("input").checked=true});update()};
+  $("hseClearSelected").onclick=()=>{list.querySelectorAll('input[name="hseDeleteRecord"]').forEach(el=>el.checked=false);update()};
+ }catch(e){console.error(e);toast("تعذّر تحميل قائمة السجلات: "+(e.message||e))}
 }
 function mount(){
  if(!isAllowed()){document.getElementById("hseImportActions")?.remove();return}
@@ -45,7 +64,7 @@ function mount(){
  let wrap=$("hseImportActions");
  if(!wrap){wrap=document.createElement("div");wrap.id="hseImportActions";wrap.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px;direction:rtl;width:100%;box-sizing:border-box";h.insertAdjacentElement("afterend",wrap)}
  if(!$("hseImportPagesBtn")){const b=document.createElement("button");b.id="hseImportPagesBtn";b.type="button";b.className="btn primary";b.style.cssText="direction:rtl;flex:1 1 220px;min-width:0;white-space:normal;min-height:46px";b.textContent="📤 استيراد PDF مجمّع";b.onclick=openImport;wrap.appendChild(b)}
- if(!$("hseDeleteMSDSBtn")){const d=document.createElement("button");d.id="hseDeleteMSDSBtn";d.type="button";d.className="btn danger";d.style.cssText="direction:rtl;flex:1 1 220px;min-width:0;white-space:normal;min-height:46px";d.textContent="🗑 حذف سجلات MSDS السابقة";d.onclick=deleteOldMSDS;wrap.appendChild(d)}
+ if(!$("hseDeleteMSDSBtn")){const d=document.createElement("button");d.id="hseDeleteMSDSBtn";d.type="button";d.className="btn danger";d.style.cssText="direction:rtl;flex:1 1 220px;min-width:0;white-space:normal;min-height:46px";d.textContent="🗑 حذف سجلات محددة";d.onclick=openDeleteRecords;wrap.appendChild(d)}
 }
 function cleanName(s){return String(s||"").replace(/[\\/:*?"<>|]/g," ").replace(/\s+/g," ").trim().slice(0,110)}
 async function pageText(pdf,n){
@@ -68,7 +87,7 @@ async function openImport(){
  <div id="hseImportPreview" class="muted" style="margin-top:10px">اختار ملف PDF مجمع أو ZIP يحتوي على ملفات PDF منفصلة.</div>
  <div id="hseImportNames" style="max-height:42vh;overflow:auto;margin-top:8px"></div>
  <div id="hseImportProgress" class="muted" style="margin-top:10px"></div>
- <div class="field full"><button class="btn" type="button" id="hseImportedList">عرض النماذج المستوردة سابقًا</button><div id="hseImportedListBox"></div><button class="btn danger" type="button" id="hseDeleteOldMSDS" style="margin-top:10px">حذف جميع سجلات MSDS السابقة</button><div class="muted">يحذف سجلات F-HSE-11-02 وملفات PDF المرفقة بها فقط، ولا يحذف تعريف النموذج الأصلي.</div></div>`,null,"تأكيد الرفع والتحويل");
+ <div class="field full"><button class="btn" type="button" id="hseImportedList">عرض النماذج المستوردة سابقًا</button><div id="hseImportedListBox"></div><button class="btn danger" type="button" id="hseDeleteOldMSDS" style="margin-top:10px">تحديد سجلات للحذف</button><div class="muted">حدد أي سجلات من أي نموذج؛ لن يُحذف إلا ما تختاره بنفسك.</div></div>`,null,"تأكيد الرفع والتحويل");
  const f=$("hseImportFile"),preview=$("hseImportPreview"),names=$("hseImportNames");
  f.onchange=async()=>{
   const file=f.files?.[0];prepared=null;names.innerHTML="";
@@ -139,27 +158,7 @@ async function openImport(){
   }catch(e){console.error("MSDS PDF import",e);progress.textContent="فشل الاستيراد: "+(e.message||e);toast("الاستيراد لم يكتمل")}
   finally{if(btn)btn.disabled=false}
  },{capture:true});
- $("hseDeleteOldMSDS").onclick=async()=>{
-  if(!confirm("تأكيد نهائي: سيتم حذف جميع سجلات F-HSE-11-02 الحالية وملفاتها المرفقة. لا يمكن التراجع عن الحذف. هل تريد المتابعة؟"))return;
-  const btn=$("hseDeleteOldMSDS"),box=$("hseImportedListBox");btn.disabled=true;box.textContent="جارٍ فحص سجلات MSDS…";
-  let removed=0,failed=0,filesRemoved=0;
-  try{
-   const rows=await new Promise((resolve,reject)=>{let done=false,unsub;unsub=dbApi.collection("records").onSnapshot(s=>{if(done)return;done=true;unsub?.();resolve((s.docs||[]).map(d=>({id:d.id,...d.data()})))},reject);setTimeout(()=>{if(!done){done=true;unsub?.();reject(new Error("انتهت مهلة قراءة السجلات"))}},12000)});
-   const targets=rows.filter(x=>x.form===FORM_CODE);
-   box.textContent="تم العثور على "+targets.length+" سجل MSDS. جارٍ الحذف…";
-   for(const rec of targets){
-    try{
-     for(const a of (rec.att||[])){if(a?.a){try{await assets.delete(a.a);filesRemoved++}catch(e){console.warn("MSDS asset cleanup",e)}}}
-     await dbApi.doc("records/"+rec.id).delete();removed++;
-    }catch(e){failed++;console.error("MSDS record delete",rec.id,e)}
-    box.textContent="تم حذف "+removed+" من "+targets.length+" — تعذّر حذف "+failed;
-   }
-   box.innerHTML="<b>"+(failed?"انتهى الحذف مع أخطاء.":"تم حذف سجلات MSDS السابقة.")+"</b><br>السجلات المحذوفة: "+removed+"<br>الملفات المرفقة التي حُذفت: "+filesRemoved+"<br>تعذّر حذف: "+failed;
-   toast("حذف "+removed+" سجل MSDS");
-  }catch(e){box.textContent="فشل تنفيذ الحذف: "+(e.message||e);toast("تعذّر حذف سجلات MSDS")}
-  finally{btn.disabled=false}
- };
- $("hseImportedList").onclick=async()=>{
+ $("hseDeleteOldMSDS").onclick=()=>openDeleteRecords();\n /* legacy bulk-delete handler removed */\n */\n $("hseImportedList").onclick=async()=>{
   const box=$("hseImportedListBox");box.textContent="جارٍ التحميل…";
   try{
    const snap=await new Promise((resolve,reject)=>{let done=false,unsub;unsub=dbApi.collection("records").onSnapshot(s=>{if(done)return;done=true;unsub?.();resolve((s.docs||[]).map(d=>({id:d.id,...d.data()})))},reject);setTimeout(()=>{if(!done){done=true;unsub?.();resolve([])}},5000)});
