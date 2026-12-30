@@ -1627,11 +1627,11 @@ VIEWS.team = {
       $("attDate").onchange=e=>{ui.attDate=e.target.value||today();this.fill()};
       $("allP").onclick=()=>{const recs={};for(const e of attTeam()){recs[e.id]={s:attDoc(ui.attDate)?.records?.[e.id]?.s||"p"}}saveAtt(ui.attDate,recs,true)};
     } else if(ui.teamSub==="leaves"){
-      const curYear=thisMonth().slice(0,4);
+      const curYear=Number(thisMonth().slice(0,4));
+      const leaveYears=Array.from({length:6},(_,i)=>String(curYear-1+i));
       const selEmpName=ui.leaveEmpId?empName(ui.leaveEmpId):"";
       F.innerHTML=`<select id="leaveMonth" aria-label="الشهر أو السنة">
-        <option value="${curYear}" ${ui.leaveMonth===curYear?"selected":""}>السنة كلها (${curYear})</option>
-        ${Array.from({length:12},(_,i)=>{const m=`${curYear}-${String(i+1).padStart(2,"0")}`;return `<option value="${m}" ${ui.leaveMonth===m?"selected":""}>${monthName(m)}</option>`}).join("")}
+        ${leaveYears.map(y=>`<optgroup label="سنة ${y}"><option value="${y}" ${ui.leaveMonth===y?"selected":""}>السنة كلها (${y})</option>${Array.from({length:12},(_,i)=>{const m=`${y}-${String(i+1).padStart(2,"0")}`;return `<option value="${m}" ${ui.leaveMonth===m?"selected":""}>${monthName(m)}</option>`}).join("")}</optgroup>`).join("")}
       </select>${!ownScope()?`<input id="leaveEmpQ" type="search" placeholder="🔍 بحث باسم الموظف" autocomplete="off" style="min-width:150px;flex:1" value="${esc(selEmpName)}"><datalist id="leaveEmpList">${hseTeam().map(e=>`<option data-id="${e.id}" value="${esc(e.name)}">`).join("")}</datalist>`:""}
       <button class="btn primary" id="addLeave">+ إجازة</button>`;
       $("leaveMonth").onchange=e=>{ui.leaveMonth=e.target.value||thisMonth();this.fill()};
@@ -2555,8 +2555,8 @@ function hseFinal(){const a=myAccess();return !!a&&(can("ptw.final")||tabLevel("
 /* ================= نسخة المنظومة =================
    الرقم ده بيتقرا من الملف المرفوع برضه، فالمنظومة بتعرف لوحدها
    لو اللي شغال عندك أقدم من اللي على السيرفر وتقولّك تحدّث. */
-const APP_VER="16.0.7";
-const APP_BUILD="2026-12-29";
+const APP_VER="16.0.8";
+const APP_BUILD="2026-12-30";
 function appVerLine(){return `v${APP_VER} · ${APP_BUILD}`}
 let VER_LATEST=null;
 async function checkAppUpdate(loud){
