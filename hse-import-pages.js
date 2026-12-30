@@ -17,7 +17,7 @@ async function deps(){
  PDFLib=window.PDFLib;pdfjs=window.pdfjsLib;JSZip=window.JSZip;
  pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 }
-function isAllowed(){try{return typeof isAdmin==="function"&&isAdmin()||["admin","hse"].includes(String(window.SBA?.profile?.role||"").toLowerCase())||(typeof can==="function"&&can("export.bulk"))}catch(e){return false}}
+function isAllowed(){try{return typeof myAccess==="function"&&myAccess()?.role==="admin"}catch(e){return false}}
 async function deleteOldMSDS(){
  if(!isAllowed()){toast("الحذف متاح للأدمن وأخصائي السلامة فقط");return}
  if(!confirm("تأكيد نهائي: سيتم حذف كل سجلات MSDS ذات الكود F-HSE-11-02 وملفاتها المرفقة فقط. لا يمكن التراجع. متابعة؟"))return;
@@ -38,13 +38,14 @@ async function deleteOldMSDS(){
  }catch(e){console.error(e);toast("تعذّر الحذف: "+(e.message||e))}
 }
 function mount(){
+ if(!isAllowed()){document.getElementById("hseImportActions")?.remove();return}
  let h=[...document.querySelectorAll("h1,h2,h3")].find(x=>/السجلات.*النماذج|النماذج.*السجلات|السجلات والتقارير|النماذج والسجلات والمأموريات/.test(x.textContent||""));
  if(!h)h=[...document.querySelectorAll("h1,h2,h3")].find(x=>/النماذج والسجلات/.test(x.textContent||""));
  if(!h)return;
  let wrap=$("hseImportActions");
- if(!wrap){wrap=document.createElement("div");wrap.id="hseImportActions";wrap.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;direction:rtl";h.insertAdjacentElement("afterend",wrap)}
- if(!$("hseImportPagesBtn")){const b=document.createElement("button");b.id="hseImportPagesBtn";b.type="button";b.className="btn primary";b.style.cssText="direction:rtl";b.textContent="📤 استيراد PDF مجمّع";b.onclick=openImport;wrap.appendChild(b)}
- if(!$("hseDeleteMSDSBtn")){const d=document.createElement("button");d.id="hseDeleteMSDSBtn";d.type="button";d.className="btn danger";d.style.cssText="direction:rtl";d.textContent="🗑 حذف سجلات MSDS السابقة";d.onclick=deleteOldMSDS;wrap.appendChild(d)}
+ if(!wrap){wrap=document.createElement("div");wrap.id="hseImportActions";wrap.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px;direction:rtl;width:100%;box-sizing:border-box";h.insertAdjacentElement("afterend",wrap)}
+ if(!$("hseImportPagesBtn")){const b=document.createElement("button");b.id="hseImportPagesBtn";b.type="button";b.className="btn primary";b.style.cssText="direction:rtl;flex:1 1 220px;min-width:0;white-space:normal;min-height:46px";b.textContent="📤 استيراد PDF مجمّع";b.onclick=openImport;wrap.appendChild(b)}
+ if(!$("hseDeleteMSDSBtn")){const d=document.createElement("button");d.id="hseDeleteMSDSBtn";d.type="button";d.className="btn danger";d.style.cssText="direction:rtl;flex:1 1 220px;min-width:0;white-space:normal;min-height:46px";d.textContent="🗑 حذف سجلات MSDS السابقة";d.onclick=deleteOldMSDS;wrap.appendChild(d)}
 }
 function cleanName(s){return String(s||"").replace(/[\\/:*?"<>|]/g," ").replace(/\s+/g," ").trim().slice(0,110)}
 async function pageText(pdf,n){
