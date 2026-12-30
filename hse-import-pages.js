@@ -158,7 +158,8 @@ async function openImport(){
   }catch(e){console.error("MSDS PDF import",e);progress.textContent="فشل الاستيراد: "+(e.message||e);toast("الاستيراد لم يكتمل")}
   finally{if(btn)btn.disabled=false}
  },{capture:true});
- $("hseDeleteOldMSDS").onclick=()=>openDeleteRecords();\n $("hseImportedList").onclick=async()=>{
+ $("hseDeleteOldMSDS").onclick=()=>openDeleteRecords();
+ $("hseImportedList").onclick=async()=>{
   const box=$("hseImportedListBox");box.textContent="جارٍ التحميل…";
   try{
    const snap=await new Promise((resolve,reject)=>{let done=false,unsub;unsub=dbApi.collection("records").onSnapshot(s=>{if(done)return;done=true;unsub?.();resolve((s.docs||[]).map(d=>({id:d.id,...d.data()})))},reject);setTimeout(()=>{if(!done){done=true;unsub?.();resolve([])}},5000)});
