@@ -4930,6 +4930,17 @@ function recVal(spec,rec,k,depth=0){
   return f.default||"";
 }
 function recordCountsByForm(){const counts=Object.create(null);for(const r of S.records)if(r.form)counts[r.form]=(counts[r.form]||0)+1;return counts}
+function msdsMaterialLabel(r){
+  const f=r?.f||{};
+  const direct=[f.materialName,f.material_name,f.material];
+  let rows=[f.rows,f.materials,f.items].filter(Array.isArray).flat();
+  if(!rows.length&&typeof f.rows==="string"){try{const v=JSON.parse(f.rows);if(Array.isArray(v))rows=v}catch(e){}}
+  const fromRows=rows.map(x=>typeof x==="string"?x:(x?.name??x?.materialName??x?.material_name??""));
+  const names=[...direct,...fromRows].map(x=>String(x??"").trim()).filter(Boolean);
+  if(names.length)return [...new Set(names)].join("، ");
+  const pdf=(r?.att||[]).find(x=>x&&x.name&&(/pdf/i.test(String(x.type||x.contentType||""))||/\\.pdf$/i.test(String(x.name))));
+  return pdf?.name?String(pdf.name).replace(/\\.pdf$/i,"").trim():"";
+}
 function adminRecordManagerHTML(F2){
   if(myAccess()?.role!=="admin")return "";
   const groups=Object.entries(FORM_GROUPS).filter(([g])=>Object.values(F2).some(sp=>sp.group===g));
@@ -4946,7 +4957,7 @@ function adminRecordManagerHTML(F2){
   if(!chosen)return "";
   const forms=Object.entries(F2).filter(([fid,sp])=>sp.group===selected);
   const rows=forms.flatMap(([fid,sp])=>S.records.filter(r=>r.form===fid).map(r=>({fid,sp,r}))).sort((a,b)=>String(b.r.date||"").localeCompare(String(a.r.date||"")));
-  return `<section class="card" style="margin:0 0 16px;border-color:var(--accent)"><div class="head"><button class="btn" onclick="ui.recordAdminGroup='';refresh()">← التصنيفات</button><h3 class="grow" style="margin:0">${esc(chosen[1])}</h3><span class="pill">${rows.length} سجل</span></div><div class="list">${rows.length?rows.map(({fid,sp,r})=>`<div class="li"><div class="grow" style="min-width:0"><div class="t">${esc(sp.title)} · ${fmtDate(r.date)}</div>${fid==="F-HSE-11-02"&&(r.f?.materialName||(r.att||[]).find(x=>x&&x.name&&(/pdf/i.test(String(x.type||x.contentType||""))||/\.pdf$/i.test(String(x.name))) )?.name)?`<div class="s" style="font-weight:700;color:var(--accent)">اسم المادة: ${esc(r.f?.materialName||(r.att||[]).find(x=>x&&x.name&&(/pdf/i.test(String(x.type||x.contentType||""))||/\.pdf$/i.test(String(x.name))) )?.name)}</div>`:""}<div class="s">${esc(r.serial||r.id)} · ${esc((r.f&&Object.values(r.f).filter(v=>typeof v==="string"&&v.trim()).slice(0,2).join(" · "))||"بدون ملخص")}</div></div><div class="row-actions"><button class="btn sm" onclick="printRecord('${r.id}')">👁 معاينة</button><button class="btn sm" onclick="recordForm('${fid}','${r.id}')">✎ تعديل</button><button class="btn ghost sm danger" onclick="recordDel('${r.id}')">حذف</button></div></div>`).join(""):emptyState("لا توجد سجلات في هذا التصنيف","اختر تصنيفاً آخر للمتابعة.")}</div></section>`;
+  return `<section class="card" style="margin:0 0 16px;border-color:var(--accent)"><div class="head"><button class="btn" onclick="ui.recordAdminGroup='';refresh()">← التصنيفات</button><h3 class="grow" style="margin:0">${esc(chosen[1])}</h3><span class="pill">${rows.length} سجل</span></div><div class="list">${rows.length?rows.map(({fid,sp,r})=>`<div class="li"><div class="grow" style="min-width:0"><div class="t">${esc(sp.title)} · ${fmtDate(r.date)}</div>${fid==="F-HSE-11-02"&&msdsMaterialLabel(r)?`<div class="s" style="font-weight:700;color:var(--accent)">اسم المادة: ${esc(msdsMaterialLabel(r))}</div>`:""}<div class="s">${esc(r.serial||r.id)} · ${esc((r.f&&Object.values(r.f).filter(v=>typeof v==="string"&&v.trim()).slice(0,2).join(" · "))||"بدون ملخص")}</div></div><div class="row-actions"><button class="btn sm" onclick="printRecord('${r.id}')">👁 معاينة</button><button class="btn sm" onclick="recordForm('${fid}','${r.id}')">✎ تعديل</button><button class="btn ghost sm danger" onclick="recordDel('${r.id}')">حذف</button></div></div>`).join(""):emptyState("لا توجد سجلات في هذا التصنيف","اختر تصنيفاً آخر للمتابعة.")}</div></section>`;
 }
 function recMeta(fid,r,spec){
   const f=r.f||{};
