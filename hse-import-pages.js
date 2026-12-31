@@ -63,8 +63,25 @@ function mount(){
  if(!h)return;
  let wrap=$("hseImportActions");
  if(!wrap){wrap=document.createElement("div");wrap.id="hseImportActions";wrap.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px;direction:rtl;width:100%;box-sizing:border-box";h.insertAdjacentElement("afterend",wrap)}
- if(!$("hseImportPagesBtn")){const b=document.createElement("button");b.id="hseImportPagesBtn";b.type="button";b.className="btn primary";b.style.cssText="direction:rtl;flex:1 1 220px;min-width:0;white-space:normal;min-height:46px";b.textContent="📤 استيراد PDF مجمّع";b.onclick=openImport;wrap.appendChild(b)}
- if(!$("hseDeleteMSDSBtn")){const d=document.createElement("button");d.id="hseDeleteMSDSBtn";d.type="button";d.className="btn danger";d.style.cssText="direction:rtl;flex:1 1 220px;min-width:0;white-space:normal;min-height:46px";d.textContent="🗑 حذف سجلات محددة";d.onclick=openDeleteRecords;wrap.appendChild(d)}
+ /* زر موحد بدل زري الاستيراد والحذف: يحتل مكان زر الحذف الحالي ويعرض الإجراءين */
+ if(!$("hseRecordsManageBtn")){
+  const b=document.createElement("button");b.id="hseRecordsManageBtn";b.type="button";b.className="btn danger";
+  b.style.cssText="direction:rtl;display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;white-space:normal;min-height:46px;padding:12px 16px;font-size:clamp(14px,2.2vw,20px)";
+  b.textContent="⚙ إدارة السجلات";
+  b.onclick=()=>{
+   const existing=$("hseRecordsManageMenu");if(existing){existing.remove();return}
+   const menu=document.createElement("div");menu.id="hseRecordsManageMenu";
+   menu.style.cssText="display:flex;gap:8px;flex-wrap:wrap;width:100%;box-sizing:border-box;margin-top:8px;direction:rtl";
+   const imp=document.createElement("button");imp.type="button";imp.className="btn primary";imp.textContent="📤 استيراد PDF مجمّع";
+   imp.style.cssText="flex:1 1 180px;min-width:0;min-height:46px;white-space:normal";
+   imp.onclick=()=>{menu.remove();openImport()};
+   const del=document.createElement("button");del.type="button";del.className="btn danger";del.textContent="🗑 حذف سجلات محددة";
+   del.style.cssText="flex:1 1 180px;min-width:0;min-height:46px;white-space:normal";
+   del.onclick=()=>{menu.remove();openDeleteRecords()};
+   menu.append(imp,del);b.insertAdjacentElement("afterend",menu);
+  };
+  wrap.appendChild(b);
+ }
 }
 function cleanName(s){return String(s||"").replace(/[\\/:*?"<>|]/g," ").replace(/\s+/g," ").trim().slice(0,110)}
 async function pageText(pdf,n){
