@@ -7151,8 +7151,8 @@ const ic=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 function navBadges(){const P=pendingForMe();const b={ptw:P.sup.length+P.final.length,matreq:mrCanApprove()?S.matreq.filter(r=>r.status==="new").length:0,chat:window._chatUnread||0};return b}
 function mobileNav(){let nav=$("bnav");if(!nav){nav=document.createElement("nav");nav.id="bnav";nav.setAttribute("aria-label","الأقسام");document.body.appendChild(nav);
     nav.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.more!==undefined)moreSheet();else show(b.dataset.tab)})}
-  const al=allowedTabs()||["dash"];const pri=["dash","ptw","actions","equip","follow","forms","team","ppe","matreq","report","kpi","office","manpower","contractors","chat","me","settings"].filter(t=>al.includes(t)).slice(0,4);const B=navBadges();
-  nav.innerHTML=pri.map(t=>`<button data-tab="${t}" aria-current="${t===tab}"><span class="ic">${ic(t)}</span><span>${NAV_SHORT[t]||TAB_NAMES[t]}</span>${B[t]?`<span class="badge">${B[t]}</span>`:""}</button>`).join("")+`<button data-more aria-current="${!pri.includes(tab)}"><span class="ic">${ic("more")}</span><span>المزيد</span></button>`}
+  const al=allowedTabs()||["dash"];const preferred=["forms","team","equip","dash","me"];const pri=[...preferred.filter(t=>al.includes(t)),...["ptw","actions","follow","ppe","matreq","report","kpi","office","manpower","contractors","chat","settings"].filter(t=>al.includes(t)&&!preferred.includes(t))].slice(0,5);const B=navBadges();
+  nav.innerHTML=pri.map(t=>`<button data-tab="${t}" aria-current="${t===tab}"><span class="ic">${ic(t)}</span><span>${NAV_SHORT[t]||TAB_NAMES[t]}</span>${B[t]?`<span class="badge">${B[t]}</span>`:""}</button>`).join("")}
 function moreSheet(){const al=allowedTabs()||["dash"],groups=[{title:"العمليات الميدانية",tabs:["ptw","equip","actions"]},{title:"السجلات والتوثيق",tabs:["forms","office"]},{title:"الفريق والمقاولون",tabs:["team","follow","manpower","contractors"]},{title:"المخزن والطلبات",tabs:["ppe","matreq"]},{title:"التقارير والمؤشرات",tabs:["kpi","report"]},{title:"التواصل والحساب",tabs:["chat","me","settings"]}],grouped=new Set(["dash"]);groups.forEach(g=>g.tabs.forEach(t=>grouped.add(t)));const navBtn=t=>'<button type="button" class="card" style="display:flex;align-items:center;gap:8px;padding:11px 12px;font:600 13px var(--f-body);color:'+(t===tab?"var(--accent)":"inherit")+';cursor:pointer;text-align:right" onclick="document.getElementById(&quot;overlayRoot&quot;).innerHTML=&quot;&quot;;show(&quot;'+t+'&quot;)"><span style="width:22px;height:22px;display:block;flex:none">'+ic(t)+'</span><span>'+(TAB_NAMES[t]||t)+'</span></button>';const section=(title,L)=>'<section><h3 style="margin:12px 0 7px">'+title+'</h3><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:7px">'+L.map(navBtn).join("")+'</div></section>';const blocks=[];if(al.includes("dash"))blocks.push(section("الرئيسية",["dash"]));groups.forEach(g=>{const L=g.tabs.filter(t=>al.includes(t));if(L.length)blocks.push(section(g.title,L))});const extra=al.filter(t=>!grouped.has(t));if(extra.length)blocks.push(section("أقسام أخرى",extra));openSheet("الأقسام",blocks.join("")+'<div class="list" style="margin-top:16px"><button type="button" class="li" style="background:none;border:0;font:inherit;color:inherit;cursor:pointer;width:100%;text-align:right" onclick="document.getElementById(&quot;overlayRoot&quot;).innerHTML=&quot;&quot;;meMenu()">👤 حسابي وكلمة السر</button>'+installRow()+'</div>',async()=>null,"قفل")}
 function installRow(){if(matchMedia("(display-mode: standalone)").matches)return "";if(window._installEvt)return `<button type="button" class="li" style="background:none;border:0;font:inherit;color:inherit;cursor:pointer;width:100%;text-align:right" onclick="installApp()">📲 ثبّت المنظومة كتطبيق على الموبايل</button>`;
   if(/iphone|ipad|ipod/i.test(navigator.userAgent))return `<div class="li"><div class="grow"><div class="t">📲 تثبيتها كتطبيق على الآيفون</div><div class="s">من Safari اضغط زرار المشاركة ⬆️ وبعدين «Add to Home Screen».</div></div></div>`;
@@ -14703,6 +14703,31 @@ nav.tabs button,nav.tabs summary{font-size:var(--fs-sm);padding:10px 12px}
 .ws-approval-action{gap:7px;flex-wrap:wrap}
 .ws-approval-action .danger{color:var(--bad)}
 @media(max-width:720px){.ws-approval-bulkbar{display:grid;grid-template-columns:1fr 1fr;gap:7px}.ws-approval-bulkbar .btn:nth-of-type(3){grid-column:1/-1}.ws-approval-bulkbar .muted{grid-column:1/-1}.ws-approval-check{align-self:flex-start}.ws-approval-action{display:grid;grid-template-columns:1fr;width:100%}.ws-approval-action .btn{width:100%}}
+
+/* Mobile-first navigation refinement — 2026-12-31 */
+@media (max-width:760px){
+  #bnav{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;align-items:stretch;gap:5px!important;inset:auto 10px calc(8px + env(safe-area-inset-bottom,0px)) 10px!important;width:auto!important;max-width:none!important;overflow:hidden!important;padding:7px!important;border:1px solid var(--line)!important;border-radius:18px!important;background:var(--surface)!important;box-shadow:0 -4px 22px rgba(0,0,0,.18)!important}
+  #bnav button{width:100%;min-width:0!important;min-height:62px!important;height:62px!important;padding:5px 2px!important;margin:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:4px!important;border:0!important;border-radius:12px!important;background:transparent;color:var(--muted);font:600 10.5px/1.2 var(--f-body)!important;white-space:nowrap}
+  #bnav button[aria-current="true"]{background:var(--accent-soft)!important;color:var(--accent)!important;box-shadow:none!important;transform:none!important}
+  #bnav button .ic{display:grid!important;place-items:center;width:100%!important;height:27px!important;font-size:20px!important;line-height:1}
+  #bnav button .ic svg,#bnav button>svg.ic{width:23px!important;height:23px!important;max-width:23px}
+  #bnav button span:not(.ic){display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #bnav .badge{position:absolute;margin:0;transform:translate(12px,-19px)}
+  main{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))!important}
+  .wrap{width:100%;max-width:100%;padding-inline:12px}
+  .head{align-items:stretch}
+  .head h2{min-width:0;max-width:100%;overflow-wrap:anywhere}
+}
+@media (max-width:390px){
+  #bnav{inset-inline:6px!important;gap:2px!important;padding:5px!important}
+  #bnav button{font-size:9.5px!important;min-height:58px!important;height:58px!important}
+  #bnav button .ic{height:25px!important}
+}
+@media (min-width:761px) and (max-width:1100px){
+  nav.tabs{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:visible;white-space:nowrap;scrollbar-width:thin;max-width:100%;padding-inline:4px}
+  nav.tabs .nav-group{flex:none}
+  nav.tabs .nav-menu{max-width:min(80vw,320px)}
+}
 </style>
 <script id="iconEngine">
 (function(){
