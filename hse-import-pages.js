@@ -251,16 +251,35 @@ function installMSDSTools(){
      const signed=window.SBA?.signed;
      if(typeof signed!=="function")throw new Error("خدمة عرض الملفات غير متاحة");
      const url=await signed(att.a);
+     await deps();
      document.getElementById("hseOriginalPdfViewer")?.remove();
      const root=document.createElement("div");root.id="hseOriginalPdfViewer";
-     root.style.cssText="position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.88);display:flex;flex-direction:column;padding:12px;gap:8px";
-     const bar=document.createElement("div");bar.style.cssText="display:flex;gap:8px;align-items:center;justify-content:space-between;color:white;direction:rtl;flex-wrap:wrap";
-     const label=document.createElement("b");label.textContent=rec.f?.materialName||"نموذج MSDS أصلي";
+     root.style.cssText="position:fixed;inset:0;z-index:100000;background:#111;display:flex;flex-direction:column;padding:10px;gap:8px;direction:rtl";
+     const bar=document.createElement("div");bar.style.cssText="display:flex;gap:8px;align-items:center;justify-content:space-between;color:white;flex-wrap:wrap;flex:0 0 auto";
+     const label=document.createElement("b");label.textContent=rec.f?.materialName||"ملف PDF الأصلي";
      const close=document.createElement("button");close.className="btn danger";close.textContent="إغلاق";close.onclick=()=>root.remove();
-     const open=document.createElement("a");open.className="btn";open.textContent="فتح PDF";open.href=url;open.target="_blank";open.rel="noopener";
+     const open=document.createElement("a");open.className="btn primary";open.textContent="فتح / تحميل PDF الأصلي";open.href=url;open.target="_blank";open.rel="noopener";
      bar.append(label,open,close);
-     const frame=document.createElement("iframe");frame.src=url;frame.title="ملف MSDS الأصلي";frame.style.cssText="border:0;background:white;flex:1;width:100%;min-height:0;border-radius:8px";
-     root.append(bar,frame);document.body.appendChild(root);
+     const status=document.createElement("div");status.style.cssText="color:#ddd;padding:8px;text-align:center";status.textContent="جارٍ تحميل ملف PDF…";
+     const pages=document.createElement("div");pages.style.cssText="flex:1;min-height:0;overflow:auto;background:#292929;border-radius:8px;padding:10px;display:flex;flex-direction:column;align-items:center;gap:12px";
+     root.append(bar,status,pages);document.body.appendChild(root);
+     try{
+      const task=pdfjs.getDocument({url,withCredentials:false});
+      const pdf=await task.promise;
+      status.textContent="عدد الصفحات: "+pdf.numPages;
+      for(let n=1;n<=pdf.numPages;n++){
+       const page=await pdf.getPage(n),viewport=page.getViewport({scale:1.4});
+       const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
+       canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+       canvas.style.cssText="display:block;width:100%;height:auto;max-width:900px;background:white;box-shadow:0 2px 12px #0008";
+       pages.appendChild(canvas);
+       await page.render({canvasContext:ctx,viewport}).promise;
+      }
+     }catch(renderError){
+      console.error("PDF.js render failed",renderError);
+      status.textContent="تعذّر العرض داخل التطبيق. استخدم زر فتح / تحميل PDF الأصلي لعرضه خارج التطبيق.";
+      const fallback=document.createElement("a");fallback.href=url;fallback.target="_blank";fallback.rel="noopener";fallback.className="btn primary";fallback.textContent="فتح الملف في المتصفح";pages.appendChild(fallback);
+     }
      return;
     }catch(e){console.error("MSDS original PDF viewer",e);toast("تعذّر عرض الملف الأصلي: "+(e.message||e));return}
    }
