@@ -31,7 +31,7 @@ async function openDeleteRecords(){
    <div class="field full"><label>بحث بالكود أو اسم السجل أو التاريخ</label><input id="hseDeleteSearch" type="search" placeholder="اكتب للبحث…"></div>
    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button type="button" class="btn sm" id="hseSelectVisible">تحديد الظاهر</button><button type="button" class="btn sm" id="hseClearSelected">إلغاء التحديد</button><b id="hseSelectedCount" class="muted" style="margin:auto 0">المحدد: 0</b></div>
    <div id="hseDeleteList" style="max-height:48vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px">
-   ${rows.map((r,i)=>'<label class="li hse-delete-row" data-search="'+esc((label(r)+" "+r.id).toLowerCase())+'" style="display:flex;gap:9px;align-items:center;cursor:pointer"><input type="checkbox" name="hseDeleteRecord" value="'+esc(r.id)+'" style="width:19px;height:19px;flex:0 0 19px"><span class="grow"><b>'+esc(label(r)||("سجل "+(i+1)))+'</b><small class="muted" style="display:block;overflow-wrap:anywhere">'+esc(r.id)+'</small></span></label>').join("")}
+   ${rows.map((r,i)=>'<div class="li hse-delete-row" data-search="'+esc((label(r)+" "+r.id).toLowerCase())+'" style="display:flex;gap:9px;align-items:center;flex-wrap:wrap"><input type="checkbox" name="hseDeleteRecord" value="'+esc(r.id)+'" style="width:19px;height:19px;flex:0 0 19px"><span class="grow" style="min-width:150px"><b>'+esc(label(r)||("سجل "+(i+1)))+'</b><small class="muted" style="display:block;overflow-wrap:anywhere">'+esc(r.id)+'</small></span><button type="button" class="btn sm" data-record-view="'+esc(r.id)+'">👁 عرض</button><button type="button" class="btn sm primary" data-record-edit="'+esc(r.id)+'">✏ تعديل</button></div>').join("")}
    </div><div id="hseDeleteStatus" class="muted" style="margin-top:8px"></div>`,async(fd,form)=>{
     const ids=[...form.querySelectorAll('input[name="hseDeleteRecord"]:checked')].map(x=>x.value);
     if(!ids.length)return "حدد سجلًا واحدًا على الأقل";
@@ -50,6 +50,26 @@ async function openDeleteRecords(){
    },"حذف المحدد");
   const form=$("shForm"),search=$("hseDeleteSearch"),list=$("hseDeleteList"),count=$("hseSelectedCount");
   const update=()=>{const chosen=list.querySelectorAll('input[name="hseDeleteRecord"]:checked').length;count.textContent="المحدد: "+chosen};
+  const showRecord=(r)=>{
+   const fields=Object.entries(r.f||{}).filter(([k,v])=>v!==undefined&&v!==null&&typeof v!=="object");
+   const attachments=(r.att||[]).map((a,i)=>'<div class="li"><b>'+esc(a.name||("مرفق "+(i+1)))+'</b> <span class="muted">'+esc(a.type||"")+'</span></div>').join("");
+   openSheet("معاينة السجل",'<div class="banner">بيانات السجل قبل الحذف</div><p><b>الكود:</b> '+esc(r.form||"—")+'</p><p><b>التاريخ:</b> '+esc(r.date||"—")+'</p>'+fields.map(([k,v])=>'<div class="li"><b>'+esc(k)+'</b>: '+esc(String(v))+'</div>').join("")+'<h3>المرفقات</h3>'+(attachments||'<p class="muted">لا توجد مرفقات</p>')+'<button type="button" class="btn primary" id="hsePreviewPdf">فتح ملف PDF الأصلي</button>',null,"إغلاق");
+   const pdf=$("hsePreviewPdf");if(pdf)pdf.onclick=()=>{if(typeof window.printRecord==="function")window.printRecord(r.id);else toast("عارض PDF غير متاح")};
+  };
+  const editRecord=(r)=>{
+   const fields=Object.entries(r.f||{}).filter(([k,v])=>v===null||["string","number","boolean"].includes(typeof v));
+   const keyLabels={materialName:"اسم المادة",title:"العنوان",name:"الاسم",subject:"الموضوع",dept:"القسم",sourceName:"اسم الملف"};
+   openSheet("تعديل بيانات السجل",'<div class="banner">عدّل البيانات المطلوبة ثم احفظ. لن يتم تغيير المرفقات أو الكود.</div><div class="field full"><label>التاريخ</label><input id="hseEditDate" type="date" value="'+esc(String(r.date||"").slice(0,10))+'"></div>'+fields.map(([k,v])=>'<div class="field full"><label>'+esc(keyLabels[k]||k)+'</label><input data-edit-key="'+esc(k)+'" value="'+esc(String(v??""))+'"></div>').join(""),async(fd,form)=>{
+    const nextF={...(r.f||{})};form.querySelectorAll("[data-edit-key]").forEach(el=>{const k=el.dataset.editKey,old=nextF[k];nextF[k]=typeof old==="number"?(Number(el.value)||0):typeof old==="boolean"?el.value==="true":el.value});
+    const date=form.querySelector("#hseEditDate")?.value||r.date;
+    try{await dbApi.doc("records/"+r.id).set({...r,f:nextF,date});Object.assign(r,{f:nextF,date});toast("تم تحديث السجل");return null}catch(e){console.error(e);return "تعذر حفظ التعديل: "+(e.message||e)}
+   },"حفظ التعديلات");
+  };
+  list.addEventListener("click",ev=>{
+   const view=ev.target.closest("[data-record-view]"),edit=ev.target.closest("[data-record-edit]");
+   if(view){ev.preventDefault();ev.stopPropagation();const r=rows.find(x=>x.id===view.dataset.recordView);if(r)showRecord(r)}
+   if(edit){ev.preventDefault();ev.stopPropagation();const r=rows.find(x=>x.id===edit.dataset.recordEdit);if(r)editRecord(r)}
+  });
   list.addEventListener("change",update);
   search.addEventListener("input",()=>{const q=search.value.trim().toLowerCase();list.querySelectorAll(".hse-delete-row").forEach(el=>el.hidden=!!q&&!el.dataset.search.includes(q))});
   $("hseSelectVisible").onclick=()=>{list.querySelectorAll(".hse-delete-row").forEach(el=>{if(!el.hidden)el.querySelector("input").checked=true});update()};
