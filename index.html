@@ -5536,7 +5536,18 @@ function scaleDocs(body){const pages=[...body.querySelectorAll(".docs>.dpage")];
   const fit=()=>{const W=Math.min(body.clientWidth-24,900);pages.forEach(p=>{const land=p.classList.contains("land");const pw=land?1123:794,ph=land?794:1123;const s=Math.min(1.2,W/pw);let w=p.parentElement;if(!w.classList.contains("pgscale")){w=document.createElement("div");w.className="pgscale";p.parentNode.insertBefore(w,p);w.appendChild(p)}w.style.width=pw*s+"px";w.style.height=ph*s+"px";p.style.transform=`scale(${s})`})};
   fit();window.addEventListener("resize",fit,{once:true})}
 function printCanvases(pages){
-  const html=`<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4 portrait;margin:0}@page land{size:A4 landscape;margin:0}html,body{margin:0;padding:0}.p{width:210mm;height:296mm;box-sizing:border-box;padding:9mm 8mm 11mm;display:flex;align-items:center;justify-content:center;overflow:hidden;break-after:page;page-break-after:always}.p.l{page:land;width:297mm;height:209mm;padding:8mm 9mm 11mm}.p img{max-width:100%;max-height:100%;object-fit:contain}</style></head><body>${pages.map(c=>`<div class="p ${c.width>c.height?"l":""}"><img src="${c.toDataURL("image/jpeg",0.92)}"></div>`).join("")}</body></html>`;
+  const html=`<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4 portrait;margin:0}@page land{size:A4 landscape;margin:0}html,body{margin:0;padding:0}.p{width:210mm;height:296mm;box-sizing:border-box;padding:9mm 8mm 11mm;display:flex;align-items:center;justify-content:center;overflow:hidden;break-after:page;page-break-after:always}.p.l{page:land;width:297mm;height:209mm;padding:8mm 9mm 11mm}.p img{max-width:100%;max-height:100%;object-fit:contain}</style></head><body>${pages.map(c=>`<div class="p ${c.width>c.height?"l":""}"><img src="${c.toDataURL("image/jpeg",0.92)}"></div>`).join("")}
+<style id="mobile-import-visibility-fix">
+/* 8.9.259 — تثبيت ظهور زر الاستيراد على الهاتف عند تكبير 100% */
+@media (max-width:760px){
+  #setBody{width:100%!important;max-width:100%!important;min-width:0!important;overflow:visible!important}
+  #setBody .card:has(#impBtn){display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;overflow:visible!important}
+  #impBtn{display:inline-flex!important;visibility:visible!important;opacity:1!important;position:relative!important;inset:auto!important;z-index:2!important;max-width:100%!important;min-width:0!important;width:100%!important;min-height:46px!important;white-space:normal!important;justify-content:center!important;align-items:center!important;margin:8px 0!important;flex:1 1 100%!important}
+  #impStatus{display:block!important;width:100%!important;max-width:100%!important;overflow-wrap:anywhere!important}
+  #setBody .card:has(#impBtn) *{min-width:0}
+}
+</style>
+</body></html>`;
   printFrame(html)}
 function docCSS(){const c=[...document.querySelectorAll("style")].filter(s=>s.id!=="dsLayer").map(s=>s.textContent).join("\n").split("/* ===== printable documents (A4) ===== */")[1]||"";return c+"\n"+repInkRule()}
 /* خط الكتابة (المدخلات) بس — أصل النموذج بيفضل زي ما هو */
