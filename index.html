@@ -1,5 +1,5 @@
 <!doctype html><html lang="ar" dir="rtl" translate="no" class="notranslate"><head><meta charset="utf-8"><script>
-/* 8.9.256 — إصدار 8.9.256: توحيد رقم النسخة وتحديث كاش التطبيق.
+/* 8.9.257 — إدارة السجلات حسب التصنيف: معاينة وتعديل وحذف منفصل للأدمن فقط.
    8.9.254 — KPI: يُحتسب البلاغ لكل شخص مسجل في دور المبلّغ/مشرف السلامة/المشرف الأول، كلٌ في مؤشّره. شبكة أمان: لو الصفحة اتقطعت وهي بتتحمّل (كاش الـService Worker بايظ)،
    بنفضّي الكاش ونعيد التحميل مرة واحدة بس بدل ما تفضل واقفة على «جاري التحميل». */
 (function(){var KEY="hse_sw_fix";setTimeout(function(){
@@ -928,7 +928,7 @@ let assetsNS=null;const ME={id:"",name:""};
 let BASE={del:false,write:true};let db=null, userNS=null, canDelete=false, canWrite=true, online=false, booted=false, isOwner=false, importing=false;
 const more={};
 let tab = "dash";
-const ui = {actF:"open",actQ:"",eqKind:"ext",eqSection:"assets",eqQ:"",eqFilter:"all",mpG:"",mpQ:"",mpCtr:"",personSel:"",personBack:"",ctrSel:"",empG:"",leaveMonth:thisMonth(),leaveEmpId:"",dutyMonth:thisMonth(),dutyEmpId:"",ptwQ:"",ptwType:"",ptwStatus:"",ptwMonth:"",ppeSub:"items",ppeQ:"",ppeMonth:thisMonth(),teamSub:"att",attDate:today(),empQ:"",kpiSub:"entry",kpiMonth:thisMonth(),repMonth:thisMonth()};
+const ui = {recordAdminGroup:"",actF:"open",actQ:"",eqKind:"ext",eqSection:"assets",eqQ:"",eqFilter:"all",mpG:"",mpQ:"",mpCtr:"",personSel:"",personBack:"",ctrSel:"",empG:"",leaveMonth:thisMonth(),leaveEmpId:"",dutyMonth:thisMonth(),dutyEmpId:"",ptwQ:"",ptwType:"",ptwStatus:"",ptwMonth:"",ppeSub:"items",ppeQ:"",ppeMonth:thisMonth(),teamSub:"att",attDate:today(),empQ:"",kpiSub:"entry",kpiMonth:thisMonth(),repMonth:thisMonth()};
 try{ const t=localStorage.getItem("hse.tab"); if(t) tab=t; }catch(e){}
 
 /* ---------- helpers ---------- */
@@ -4885,6 +4885,24 @@ function recVal(spec,rec,k,depth=0){
   return f.default||"";
 }
 function recordCountsByForm(){const counts=Object.create(null);for(const r of S.records)if(r.form)counts[r.form]=(counts[r.form]||0)+1;return counts}
+function adminRecordManagerHTML(F2){
+  if(myAccess()?.role!=="admin")return "";
+  const groups=Object.entries(FORM_GROUPS).filter(([g])=>Object.values(F2).some(sp=>sp.group===g));
+  const selected=ui.recordAdminGroup||"";
+  const counts=recordCountsByForm();
+  const total=S.records.length;
+  const groupCards=groups.map(([g,label])=>{
+    const forms=Object.entries(F2).filter(([fid,sp])=>sp.group===g);
+    const count=forms.reduce((n,[fid])=>n+(counts[fid]||0),0);
+    return `<button class="card tile" style="text-align:right;cursor:pointer;font:inherit;color:inherit;border:${selected===g?"2px solid var(--accent)":"1px solid var(--line)"}" onclick="ui.recordAdminGroup='${esc(g)}';refresh()"><span style="font-weight:700">${esc(label)}</span><span class="note">${count} سجل · ${forms.length} تصنيف نموذج</span></button>`;
+  }).join("");
+  if(!selected)return `<section class="card" style="margin:0 0 16px;border-color:var(--accent)"><div class="head"><h3 class="grow" style="margin:0">🗂️ إدارة السجلات والحذف</h3><span class="pill">${total} سجل إجمالي</span></div><p class="muted" style="font-size:13px">اختر تصنيف السجلات أولاً، ثم استعرض السجلات التابعة له. يمكنك معاينة السجل أو تعديله أو حذفه بشكل منفصل.</p><div class="grid g3">${groupCards}</div></section>`;
+  const chosen=groups.find(([g])=>g===selected);
+  if(!chosen)return "";
+  const forms=Object.entries(F2).filter(([fid,sp])=>sp.group===selected);
+  const rows=forms.flatMap(([fid,sp])=>S.records.filter(r=>r.form===fid).map(r=>({fid,sp,r}))).sort((a,b)=>String(b.r.date||"").localeCompare(String(a.r.date||"")));
+  return `<section class="card" style="margin:0 0 16px;border-color:var(--accent)"><div class="head"><button class="btn" onclick="ui.recordAdminGroup='';refresh()">← التصنيفات</button><h3 class="grow" style="margin:0">${esc(chosen[1])}</h3><span class="pill">${rows.length} سجل</span></div><div class="list">${rows.length?rows.map(({fid,sp,r})=>`<div class="li"><div class="grow" style="min-width:0"><div class="t">${esc(sp.title)} · ${fmtDate(r.date)}</div><div class="s">${esc(r.serial||r.id)} · ${esc((r.f&&Object.values(r.f).filter(v=>typeof v==="string"&&v.trim()).slice(0,2).join(" · "))||"بدون ملخص")}</div></div><div class="row-actions"><button class="btn sm" onclick="printRecord('${r.id}')">👁 معاينة</button><button class="btn sm" onclick="recordForm('${fid}','${r.id}')">✎ تعديل</button><button class="btn ghost sm danger" onclick="recordDel('${r.id}')">حذف</button></div></div>`).join(""):emptyState("لا توجد سجلات في هذا التصنيف","اختر تصنيفاً آخر للمتابعة.")}</div></section>`;
+}
 function recMeta(fid,r,spec){
   const f=r.f||{};
   if(fid==="F-HSE-03-01"){
@@ -5034,7 +5052,7 @@ VIEWS.forms={
     missionHTML += `</div>`;
 
     const counts=recordCountsByForm();
-    el.innerHTML = missionHTML + Object.entries(FORM_GROUPS).filter(([g])=>byG[g]).map(([g,gl])=>`<h3 style="margin-top:6px">${gl}</h3><div class="grid g4" style="margin-bottom:18px">${byG[g].sort().map(([fid,s])=>{const n=counts[fid]||0;return `<button class="card tile" style="text-align:right;cursor:pointer;font:inherit;color:inherit" onclick="ui.formSel='${fid}';refresh()"><span class="lbl num" style="direction:ltr;text-align:right">${fid}</span><span style="font-weight:600;font-size:15px">${esc(s.title)}</span><span class="note">${n?n+" سجل":"لسه مفيش سجلات"}</span></button>`}).join("")}</div>`).join("");
+    el.innerHTML = adminRecordManagerHTML(F2) + missionHTML + Object.entries(FORM_GROUPS).filter(([g])=>byG[g]).map(([g,gl])=>`<h3 style="margin-top:6px">${gl}</h3><div class="grid g4" style="margin-bottom:18px">${byG[g].sort().map(([fid,s])=>{const n=counts[fid]||0;return `<button class="card tile" style="text-align:right;cursor:pointer;font:inherit;color:inherit" onclick="ui.formSel='${fid}';refresh()"><span class="lbl num" style="direction:ltr;text-align:right">${fid}</span><span style="font-weight:600;font-size:15px">${esc(s.title)}</span><span class="note">${n?n+" سجل":"لسه مفيش سجلات"}</span></button>`}).join("")}</div>`).join("");
   }
 };
 function fillFormRecords(el,fid,spec){
@@ -5395,6 +5413,7 @@ function ctrDel(id){const c=(S.contractors||[]).find(x=>x.id===id)||{};
 function taskDel(id){const t=(S.tasks||[]).find(x=>x.id===id)||{};
   confirmSheet("مسح المهمة",(t.title?"«"+t.title+"» ":"")+"هتتمسح نهائياً، ومش هتتحسب على اللي اتكلّف بيها.",()=>write(()=>remove("tasks",id),"اتمسحت"))}
 function recordDel(id){
+  if(myAccess()?.role!=="admin"){toast("حذف السجلات متاح للأدمن فقط");return}
   const returnTab=tab;
   confirmSheet("مسح السجل","السجل هيتمسح نهائياً.",async()=>{
     const ok=await write(()=>remove("records",id),"اتمسح");
