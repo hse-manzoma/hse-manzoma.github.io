@@ -342,8 +342,18 @@ function gateHTML(first){return `<div id="gate" style="position:fixed;inset:0;z-
   </form></div>`}
 const esc2=t=>String(t==null?"":t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function showGate(message="",retrySession=null){
-  let first=false;try{const {data}=await sb.rpc("has_admin");first=data===false}catch(e){}
+  if(window.SBA._gateStarting)return;
+  window.SBA._gateStarting=true;
+  let first=false;
+  try{
+    const result=await Promise.race([
+      sb.rpc("has_admin"),
+      new Promise(resolve=>setTimeout(()=>resolve({data:true}),2500))
+    ]);
+    first=result.data===false;
+  }catch(e){}
   document.getElementById("gate")?.remove();document.body.insertAdjacentHTML("beforeend",gateHTML(first));
+  window.SBA._gateStarting=false;
   const f=document.getElementById("gateForm"),msg=document.getElementById("gateMsg");
   if(message)msg.textContent=message;
   if(retrySession){const retry=document.createElement("button");retry.type="button";retry.textContent="إعادة المحاولة";retry.style.cssText="width:100%;margin-top:8px;padding:11px;border:1px solid #cfd8d3;border-radius:10px;background:transparent;font-size:14px;cursor:pointer";retry.onclick=()=>{retry.disabled=true;retry.textContent="جارٍ إعادة المحاولة…";started=false;activeUid="";acceptSession(retrySession)};f.appendChild(retry)}
@@ -377,7 +387,12 @@ async function loadProfile(uid){
   }
 }
 async function afterLogin(session){
-  window.SBA.user=session.user;const prof=await loadProfile(session.user.id);window.SBA.profile=prof;
+  window.SBA.user=session.user;
+  const prof=await Promise.race([
+    loadProfile(session.user.id),
+    new Promise((_,reject)=>setTimeout(()=>reject(new Error("profile_load_timeout")),12000))
+  ]);
+  window.SBA.profile=prof;
   if(!prof||prof.disabled){document.getElementById("gate")?.remove();document.body.insertAdjacentHTML("beforeend",`<div id="gate" style="position:fixed;inset:0;z-index:9999;background:#f4f6f5;display:flex;align-items:center;justify-content:center;direction:rtl;font-family:system-ui;padding:16px"><div style="background:#fff;border-radius:16px;padding:26px;max-width:380px;text-align:center"><h2 style="font-size:17px">${prof?"حسابك موقوف":"الحساب ده مالوش صلاحيات"}</h2><p style="color:#6b7a73;font-size:14px">كلّم مدير المنظومة.</p><button onclick="SBA.logout().then(()=>location.reload())" style="padding:10px 18px;border:0;border-radius:10px;background:#d9480f;color:#fff">خروج</button></div></div>`);return}
   // Logging in keeps existing browser sessions intact.
   await cleanupOtherPushRows();
@@ -460,10 +475,18 @@ sb.auth.onAuthStateChange((ev,session)=>{
 });
 leaderBeat();
 measureSkew().catch(()=>{});
+let authRestoreDone=false;
+const authRestoreWatch=setTimeout(()=>{
+  if(!authRestoreDone&&!document.getElementById("gate")&&!window.SBA._gateStarting){
+    authLog("استعادة الجلسة اتأخرت — عرضنا شاشة الدخول بدل الانتظار");
+    showGate("الاتصال بخدمة تسجيل الدخول تأخر. اتأكد من الإنترنت وحاول تسجيل الدخول.");
+  }
+},12000);
 sb.auth.getSession().then(async({data:{session},error})=>{if(error)throw error;if(session)acceptSession(session);else if(!await offlineResume())showGate()})
   .catch(async e=>{console.error("Could not restore auth session",e);
     if(await offlineResume())return;
-    showGate("تعذر استعادة الجلسة. سجّل الدخول مرة أخرى.")});
+    showGate("تعذر استعادة الجلسة. سجّل الدخول مرة أخرى.")})
+  .finally(()=>{authRestoreDone=true;clearTimeout(authRestoreWatch)});
 
 /* ---------- document store ---------- */
 const PAGE=1000;
